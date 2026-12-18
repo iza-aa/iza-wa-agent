@@ -6,7 +6,10 @@ node_modules/
 !.env.example
 *.pem
 *.key
+*.p12
+*.pfx
 service-account.json
+*service-account*.json
 baileys_auth_info/
 executive_auth_info/
 
@@ -14,6 +17,13 @@ executive_auth_info/
 .wwebjs_cache/
 *.log
 .DS_Store
+
+# Catatan suara WhatsApp dan state lokal agent/IDE: data pribadi, tidak pernah di-commit
+*.ogg
+*.opus
+.vercel
+.zcode
+.claude/settings.local.json
 
 dist/
 _archived/

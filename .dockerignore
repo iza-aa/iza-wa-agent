@@ -1,14 +1,35 @@
 # Jangan pernah masuk ke image container: kredensial dan state sesi lokal.
+# Pola **/ menangkap file yang sama di subfolder manapun.
 .env
 .env.*
 !.env.example
+**/.env
+**/.env.*
+**/!.env.example
 *.pem
 *.key
+*.p12
+*.pfx
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
 service-account.json
+*service-account*.json
+**/*service-account*.json
 baileys_auth_info/
 executive_auth_info/
 .wwebjs_auth/
 .wwebjs_cache/
+**/baileys_auth_info/
+**/executive_auth_info/
+**/.wwebjs_auth/
+**/.wwebjs_cache/
+**/*.ogg
+**/*.opus
+.vercel
+.zcode
+.claude
 
 # Yang tidak dipakai saat runtime.
 .git

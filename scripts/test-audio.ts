@@ -6,7 +6,8 @@ async function test() {
   const audioPath = process.argv[2];
   if (!audioPath) {
     console.error("Usage: npx tsx scripts/test-audio.ts <path-to-audio-file>");
-    process.exit(1);
+    process.exitCode = 1;
+    return;
   }
 
   const audioBuffer = fs.readFileSync(audioPath);
