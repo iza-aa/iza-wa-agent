@@ -3,6 +3,22 @@
  * Memastikan semua nomor berformat standar Indonesia '628xxxxxxxx'
  */
 
+/**
+ * Nomor HP untuk sebuah LID WhatsApp multi-device. Pasangan "lid:nomor"
+ * dibaca dari WHATSAPP_LID_MAPPING (dipisah koma).
+ */
+function knownLidPhone(lid: string): string | null {
+  // Entri tanpa LID ("") tidak boleh cocok dengan pengirim tanpa digit.
+  if (!lid) return null;
+
+  const pair = (process.env.WHATSAPP_LID_MAPPING ?? "")
+    .split(",")
+    .map((entry) => entry.split(":").map((part) => part.replace(/\D/g, "")))
+    .find(([lidPart]) => lidPart !== "" && lidPart === lid);
+
+  return pair?.[1] || null;
+}
+
 export function normalizePhoneNumber(raw: string): string {
   if (!raw) return "";
 
@@ -11,11 +27,12 @@ export function normalizePhoneNumber(raw: string): string {
     .replace(/@s\.whatsapp\.net|@c\.us|@lid|@g\.us/gi, "")
     .replace(/[^0-9]/g, "");
 
-  // 2. Multi-device WhatsApp LID mapping yang dikenal
-  if (digits === "232130131046571") return "6281346367235";
-  if (digits === "168096866255025") return "62811422404";
-  if (digits === "113404400390171") return "6282147440520";
-  if (digits === "160632196358183") return "6281524121044";
+  // 2. Multi-device WhatsApp LID mapping yang dikenal. Pasangan lid:nomor
+  //    dibaca dari WHATSAPP_LID_MAPPING di .env agar nomor pribadi tidak
+  //    disimpan di repository. Nomor dari mapping tetap dinormalkan (bisa
+  //    ditulis dalam bentuk 08xx).
+  const mapped = knownLidPhone(digits);
+  if (mapped) digits = mapped;
 
   // 3. Konversi format awal (08xx -> 628xx, 8xx -> 628xx)
   if (digits.startsWith("08")) {
@@ -27,4 +44,16 @@ export function normalizePhoneNumber(raw: string): string {
   }
 
   return digits;
+}
+
+/**
+ * True ketika `sender` (nomor atau JID WhatsApp) adalah nomor pada `phone`,
+ * dalam bentuk tulisan apa pun. Tanpa nomor yang dikonfigurasi, tidak ada
+ * pengirim yang dianggap akun sendiri.
+ */
+export function isSamePhoneNumber(sender: string, phone: string | undefined): boolean {
+  const expected = normalizePhoneNumber(phone ?? "");
+  if (!expected) return false;
+
+  return normalizePhoneNumber(sender) === expected;
 }

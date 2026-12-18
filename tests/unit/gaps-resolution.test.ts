@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { CommandHandler, parseHumanNominal, parseIndonesianMonth } from "../../src/bot/handlers/command.handler.js";
 import { extractDeterministicEdits } from "../../src/ai/parsers/edit.parser.js";
 import { getCanonicalPaymentMethod } from "../../src/utils/payment-methods.js";
-import { normalizePhoneNumber } from "../../src/utils/phone.utils.js";
+import { normalizePhoneNumber, isSamePhoneNumber } from "../../src/utils/phone.utils.js";
 import { formatBillReminder, formatTransactionSuccess, formatDailyRecap, formatMonthlyReport } from "../../src/bot/formatters/reply.formatter.js";
 
 vi.mock("../../src/google/sheets.service.js", () => ({
@@ -30,23 +30,23 @@ describe("Comprehensive 43-Gap Resolution Test Suite", () => {
 
   beforeEach(() => {
     mockUserRepo = {
-      isSuperAdmin: vi.fn().mockImplementation((p: string) => p === "6281346367235"),
-      isSuperAdminAsync: vi.fn().mockImplementation(async (p: string) => p === "6281346367235"),
+      isSuperAdmin: vi.fn().mockImplementation((p: string) => p === "6284613330000"),
+      isSuperAdminAsync: vi.fn().mockImplementation(async (p: string) => p === "6284613330000"),
       getUser: vi.fn().mockImplementation(async (p: string) => ({
         phone_number: p,
-        name: p === "6281346367235" ? "Ayah" : "Budi Staf",
-        role: p === "6281346367235" ? "super_admin" : "member",
+        name: p === "6284613330000" ? "Ayah" : "Budi Staf",
+        role: p === "6284613330000" ? "super_admin" : "member",
         status: "active",
       })),
       getOrCreateUser: vi.fn().mockImplementation(async (p: string, pushName: string) => ({
         phone_number: p,
-        name: p === "6281346367235" ? "Ayah" : (pushName || "Budi Staf"),
-        role: p === "6281346367235" ? "super_admin" : "member",
+        name: p === "6284613330000" ? "Ayah" : (pushName || "Budi Staf"),
+        role: p === "6284613330000" ? "super_admin" : "member",
         status: "active",
       })),
       listActiveUsers: vi.fn().mockResolvedValue([
-        { phone_number: "6281346367235", name: "Ayah", role: "super_admin", status: "active" },
-        { phone_number: "6281299998888", name: "Budi Staf", role: "member", status: "active" },
+        { phone_number: "6284613330000", name: "Ayah", role: "super_admin", status: "active" },
+        { phone_number: "6282653440000", name: "Budi Staf", role: "member", status: "active" },
       ]),
       upsertUser: vi.fn().mockResolvedValue({}),
       setUserStatus: vi.fn().mockImplementation(async (target: string, status: string) => ({
@@ -95,7 +95,7 @@ describe("Comprehensive 43-Gap Resolution Test Suite", () => {
           return {
             trx: {
               id: "T026-H054",
-              user_phone: "6281346367235",
+              user_phone: "6284613330000",
               user_name: "Ayah",
               merchant: "Indomaret",
               category: "Makanan & Minuman",
@@ -111,7 +111,7 @@ describe("Comprehensive 43-Gap Resolution Test Suite", () => {
           return {
             trx: {
               id: "T026-H001",
-              user_phone: "6281299998888", // belongs to Budi Staf
+              user_phone: "6282653440000", // belongs to Budi Staf
               user_name: "Budi Staf",
               merchant: "Alfamart",
               category: "Belanja Bulanan",
@@ -126,10 +126,10 @@ describe("Comprehensive 43-Gap Resolution Test Suite", () => {
         return null;
       }),
       getLatestTransaction: vi.fn().mockImplementation(async (userPhone?: string) => {
-        if (userPhone === "6281299998888") {
+        if (userPhone === "6282653440000") {
           return {
             id: "T026-H001",
-            user_phone: "6281299998888",
+            user_phone: "6282653440000",
             user_name: "Budi Staf",
             merchant: "Alfamart",
             total_amount: 25000,
@@ -138,7 +138,7 @@ describe("Comprehensive 43-Gap Resolution Test Suite", () => {
         }
         return {
           id: "T026-H054",
-          user_phone: "6281346367235",
+          user_phone: "6284613330000",
           user_name: "Ayah",
           merchant: "Indomaret",
           total_amount: 45000,
@@ -213,7 +213,7 @@ describe("Comprehensive 43-Gap Resolution Test Suite", () => {
   describe("Gap 1: /cari & /search keyword lookup", () => {
     it("should return search results for keyword 'bensin'", async () => {
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo);
-      const res = await handler.handleCommand("6281346367235", "/cari bensin");
+      const res = await handler.handleCommand("6284613330000", "/cari bensin");
       expect(res.handled).toBe(true);
       expect(res.responseMessage).toContain("HASIL PENCARIAN");
       expect(res.responseMessage).toContain("Pertamina Bensin");
@@ -222,15 +222,15 @@ describe("Comprehensive 43-Gap Resolution Test Suite", () => {
 
     it("should support alias /search and /find", async () => {
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo);
-      const res1 = await handler.handleCommand("6281346367235", "/search bensin");
-      const res2 = await handler.handleCommand("6281346367235", "/find bensin");
+      const res1 = await handler.handleCommand("6284613330000", "/search bensin");
+      const res2 = await handler.handleCommand("6284613330000", "/find bensin");
       expect(res1.handled).toBe(true);
       expect(res2.handled).toBe(true);
     });
 
     it("should handle empty keyword with friendly guidance", async () => {
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo);
-      const res = await handler.handleCommand("6281346367235", "/cari");
+      const res = await handler.handleCommand("6284613330000", "/cari");
       expect(res.handled).toBe(true);
       expect(res.responseMessage).toContain("Gunakan: `/cari <kata kunci>`");
     });
@@ -242,14 +242,14 @@ describe("Comprehensive 43-Gap Resolution Test Suite", () => {
   describe("Gap 2: Unknown command safety guard", () => {
     it("should respond with unknown command message for unregistered slash commands", async () => {
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo);
-      const res = await handler.handleCommand("6281346367235", "/batalan");
+      const res = await handler.handleCommand("6284613330000", "/batalan");
       expect(res.handled).toBe(true);
       expect(res.responseMessage).toContain("Perintah tidak dikenal");
     });
 
     it("should respond with unknown command for /xyz123", async () => {
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo);
-      const res = await handler.handleCommand("6281346367235", "/xyz123");
+      const res = await handler.handleCommand("6284613330000", "/xyz123");
       expect(res.handled).toBe(true);
       expect(res.responseMessage).toContain("Perintah tidak dikenal");
     });
@@ -261,7 +261,7 @@ describe("Comprehensive 43-Gap Resolution Test Suite", () => {
   describe("Gap 3 & 29: /detail permission scoping & short ID example", () => {
     it("should allow Super Admin to view any transaction detail", async () => {
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo);
-      const res = await handler.handleCommand("6281346367235", "/detail H001");
+      const res = await handler.handleCommand("6284613330000", "/detail H001");
       expect(res.handled).toBe(true);
       expect(res.responseMessage).toContain("DETAIL PENGELUARAN");
       expect(res.responseMessage).toContain("Alfamart");
@@ -269,21 +269,21 @@ describe("Comprehensive 43-Gap Resolution Test Suite", () => {
 
     it("should allow Member to view their own transaction detail", async () => {
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo);
-      const res = await handler.handleCommand("6281299998888", "/detail H001");
+      const res = await handler.handleCommand("6282653440000", "/detail H001");
       expect(res.handled).toBe(true);
       expect(res.responseMessage).toContain("DETAIL PENGELUARAN");
     });
 
     it("should block Member from viewing other member's transaction detail", async () => {
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo);
-      const res = await handler.handleCommand("6281299998888", "/detail H054");
+      const res = await handler.handleCommand("6282653440000", "/detail H054");
       expect(res.handled).toBe(true);
       expect(res.responseMessage).toContain("Anda hanya dapat melihat rincian nota transaksi yang Anda input sendiri");
     });
 
     it("should display short ID format in error template for empty /detail", async () => {
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo);
-      const res = await handler.handleCommand("6281346367235", "/detail");
+      const res = await handler.handleCommand("6284613330000", "/detail");
       expect(res.handled).toBe(true);
       expect(res.responseMessage).toContain("/detail H054");
     });
@@ -295,15 +295,15 @@ describe("Comprehensive 43-Gap Resolution Test Suite", () => {
   describe("Gap 4: Scoped /batal by user phone", () => {
     it("should delete latest transaction of the specific member when called by member", async () => {
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo);
-      const res = await handler.handleCommand("6281299998888", "/batal");
+      const res = await handler.handleCommand("6282653440000", "/batal");
       expect(res.handled).toBe(true);
-      expect(mockTrxRepo.getLatestTransaction).toHaveBeenCalledWith("6281299998888");
+      expect(mockTrxRepo.getLatestTransaction).toHaveBeenCalledWith("6282653440000");
       expect(res.responseMessage).toContain("TRANSAKSI BERHASIL DIHAPUS");
     });
 
     it("should delete latest global transaction when called by Super Admin", async () => {
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo);
-      const res = await handler.handleCommand("6281346367235", "/batal");
+      const res = await handler.handleCommand("6284613330000", "/batal");
       expect(res.handled).toBe(true);
       expect(mockTrxRepo.getLatestTransaction).toHaveBeenCalledWith();
     });
@@ -315,7 +315,7 @@ describe("Comprehensive 43-Gap Resolution Test Suite", () => {
   describe("Gap 5, 6, 40: /pemasukan e-wallet recognition & flexible positioning", () => {
     it("should parse standard /pemasukan 5jt Gaji Bulanan Mandiri", async () => {
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo);
-      const res = await handler.handleCommand("6281346367235", "/pemasukan 5jt Gaji Bulanan Mandiri");
+      const res = await handler.handleCommand("6284613330000", "/pemasukan 5jt Gaji Bulanan Mandiri");
       expect(res.handled).toBe(true);
       expect(mockTrxRepo.createTransaction).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -328,7 +328,7 @@ describe("Comprehensive 43-Gap Resolution Test Suite", () => {
 
     it("should parse flexible nominal in middle: /pemasukan Gaji Bulanan 5jt Mandiri", async () => {
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo);
-      const res = await handler.handleCommand("6281346367235", "/pemasukan Gaji Bulanan 5jt Mandiri");
+      const res = await handler.handleCommand("6284613330000", "/pemasukan Gaji Bulanan 5jt Mandiri");
       expect(res.handled).toBe(true);
       expect(mockTrxRepo.createTransaction).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -340,7 +340,7 @@ describe("Comprehensive 43-Gap Resolution Test Suite", () => {
 
     it("should recognize slang e-wallet 'spay' as 'ShopeePay'", async () => {
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo);
-      const res = await handler.handleCommand("6281346367235", "/pemasukan 500rb Penjualan Kopi spay");
+      const res = await handler.handleCommand("6284613330000", "/pemasukan 500rb Penjualan Kopi spay");
       expect(res.handled).toBe(true);
       expect(mockTrxRepo.createTransaction).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -352,7 +352,7 @@ describe("Comprehensive 43-Gap Resolution Test Suite", () => {
 
     it("should recognize 'livin mandiri' as 'Mandiri'", async () => {
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo);
-      const res = await handler.handleCommand("6281346367235", "/pemasukan 1.5jt Transfer Proyek livin mandiri");
+      const res = await handler.handleCommand("6284613330000", "/pemasukan 1.5jt Transfer Proyek livin mandiri");
       expect(res.handled).toBe(true);
       expect(mockTrxRepo.createTransaction).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -395,7 +395,7 @@ describe("Comprehensive 43-Gap Resolution Test Suite", () => {
   describe("Gap 8, 9, 41, 42: /transfer syntax flexibility & pocket validation", () => {
     it("should support /transfer dari bca ke cash 1.5jt Tarik ATM", async () => {
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo);
-      const res = await handler.handleCommand("6281346367235", "/transfer dari bca ke cash 1.5jt Tarik ATM");
+      const res = await handler.handleCommand("6284613330000", "/transfer dari bca ke cash 1.5jt Tarik ATM");
       expect(res.handled).toBe(true);
       expect(res.responseMessage).toContain("MUTASI KAS BERHASIL DICATAT");
       expect(res.responseMessage).toContain("BCA");
@@ -404,21 +404,21 @@ describe("Comprehensive 43-Gap Resolution Test Suite", () => {
 
     it("should support nominal first: /transfer 500rb mandiri cash Pindah buku", async () => {
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo);
-      const res = await handler.handleCommand("6281346367235", "/transfer 500rb mandiri cash Pindah buku");
+      const res = await handler.handleCommand("6284613330000", "/transfer 500rb mandiri cash Pindah buku");
       expect(res.handled).toBe(true);
       expect(res.responseMessage).toContain("MUTASI KAS BERHASIL DICATAT");
     });
 
     it("should REJECT same pocket transfer: /transfer tunai cash 500rb", async () => {
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo);
-      const res = await handler.handleCommand("6281346367235", "/transfer tunai cash 500rb");
+      const res = await handler.handleCommand("6284613330000", "/transfer tunai cash 500rb");
       expect(res.handled).toBe(true);
       expect(res.responseMessage).toContain("Kantong asal dan tujuan tidak boleh sama");
     });
 
     it("should REJECT same pocket transfer for alias: /transfer spay shopeepay 100rb", async () => {
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo);
-      const res = await handler.handleCommand("6281346367235", "/transfer spay shopeepay 100rb");
+      const res = await handler.handleCommand("6284613330000", "/transfer spay shopeepay 100rb");
       expect(res.handled).toBe(true);
       expect(res.responseMessage).toContain("Kantong asal dan tujuan tidak boleh sama");
     });
@@ -455,14 +455,14 @@ describe("Comprehensive 43-Gap Resolution Test Suite", () => {
   describe("Gap 12: /riwayat limit parsing flexibility", () => {
     it("should parse limit in /riwayat keluar 5", async () => {
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo);
-      const res = await handler.handleCommand("6281346367235", "/riwayat keluar 5");
+      const res = await handler.handleCommand("6284613330000", "/riwayat keluar 5");
       expect(res.handled).toBe(true);
       expect(mockTrxRepo.getAllRecentTransactions).toHaveBeenCalledWith(50);
     });
 
     it("should parse limit in /riwayat 5 keluar", async () => {
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo);
-      const res = await handler.handleCommand("6281346367235", "/riwayat 5 keluar");
+      const res = await handler.handleCommand("6284613330000", "/riwayat 5 keluar");
       expect(res.handled).toBe(true);
       expect(mockTrxRepo.getAllRecentTransactions).toHaveBeenCalledWith(50);
     });
@@ -474,8 +474,8 @@ describe("Comprehensive 43-Gap Resolution Test Suite", () => {
   describe("Gap 13 & 34: Aliases for menu and user list", () => {
     it("should handle /start and /info as menu", async () => {
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo);
-      const res1 = await handler.handleCommand("6281346367235", "/start");
-      const res2 = await handler.handleCommand("6281346367235", "/info");
+      const res1 = await handler.handleCommand("6284613330000", "/start");
+      const res2 = await handler.handleCommand("6284613330000", "/info");
       expect(res1.handled).toBe(true);
       expect(res1.responseMessage).toContain("PANDUAN PENGGUNAAN");
       expect(res2.handled).toBe(true);
@@ -484,8 +484,8 @@ describe("Comprehensive 43-Gap Resolution Test Suite", () => {
 
     it("should handle /tim and /listuser as /pengguna", async () => {
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo);
-      const res1 = await handler.handleCommand("6281346367235", "/tim");
-      const res2 = await handler.handleCommand("6281346367235", "/listuser");
+      const res1 = await handler.handleCommand("6284613330000", "/tim");
+      const res2 = await handler.handleCommand("6284613330000", "/listuser");
       expect(res1.handled).toBe(true);
       expect(res1.responseMessage).toContain("DAFTAR PENGGUNA TERDAFTAR");
       expect(res2.handled).toBe(true);
@@ -521,14 +521,14 @@ describe("Comprehensive 43-Gap Resolution Test Suite", () => {
   describe("Gap 19: /saldo pocket alias", () => {
     it("should match /saldo spay to ShopeePay", async () => {
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo);
-      const res = await handler.handleCommand("6281346367235", "/saldo spay");
+      const res = await handler.handleCommand("6284613330000", "/saldo spay");
       expect(res.handled).toBe(true);
       expect(res.responseMessage).toContain("ShopeePay");
     });
 
     it("should match /saldo livin to Mandiri", async () => {
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo);
-      const res = await handler.handleCommand("6281346367235", "/saldo livin");
+      const res = await handler.handleCommand("6284613330000", "/saldo livin");
       expect(res.handled).toBe(true);
       expect(res.responseMessage).toContain("Mandiri");
     });
@@ -538,20 +538,80 @@ describe("Comprehensive 43-Gap Resolution Test Suite", () => {
   // GAP 20, 22, 39: Phone normalization
   // ==========================================
   describe("Gap 20, 22, 39: normalizePhoneNumber", () => {
-    it("should normalize 081346367235 to 6281346367235", () => {
-      expect(normalizePhoneNumber("081346367235")).toBe("6281346367235");
+    it("should normalize 084613330000 to 6284613330000", () => {
+      expect(normalizePhoneNumber("084613330000")).toBe("6284613330000");
     });
 
-    it("should normalize +62 813-4636-7235 to 6281346367235", () => {
-      expect(normalizePhoneNumber("+62 813-4636-7235")).toBe("6281346367235");
+    it("should normalize +62 846-1333-0000 to 6284613330000", () => {
+      expect(normalizePhoneNumber("+62 846-1333-0000")).toBe("6284613330000");
     });
 
-    it("should normalize 81346367235 to 6281346367235", () => {
-      expect(normalizePhoneNumber("81346367235")).toBe("6281346367235");
+    it("should normalize 84613330000 to 6284613330000", () => {
+      expect(normalizePhoneNumber("84613330000")).toBe("6284613330000");
     });
 
     it("should resolve WhatsApp LID identifier", () => {
-      expect(normalizePhoneNumber("232130131046571")).toBe("6281346367235");
+      process.env.WHATSAPP_LID_MAPPING = "123456789012345:6281234567890";
+      try {
+        expect(normalizePhoneNumber("123456789012345")).toBe("6281234567890");
+      } finally {
+        delete process.env.WHATSAPP_LID_MAPPING;
+      }
+    });
+
+    it("leaves an unknown LID alone", () => {
+      process.env.WHATSAPP_LID_MAPPING = "123456789012345:6281234567890";
+      try {
+        expect(normalizePhoneNumber("123456789012347")).toBe("123456789012347");
+      } finally {
+        delete process.env.WHATSAPP_LID_MAPPING;
+      }
+    });
+
+    it("normalises a number the mapping gives in its local form", () => {
+      process.env.WHATSAPP_LID_MAPPING = "123456789012345:081234567890";
+      try {
+        expect(normalizePhoneNumber("123456789012345")).toBe("6281234567890");
+      } finally {
+        delete process.env.WHATSAPP_LID_MAPPING;
+      }
+    });
+
+    it("ignores mapping entries that have no LID or no number", () => {
+      process.env.WHATSAPP_LID_MAPPING =
+        "123456789012345:6281234567890,:6281234567900,123456789012347:, ,: ";
+      try {
+        expect(normalizePhoneNumber("123456789012345")).toBe("6281234567890");
+        expect(normalizePhoneNumber("123456789012347")).toBe("123456789012347");
+        expect(normalizePhoneNumber("abc")).toBe("");
+      } finally {
+        delete process.env.WHATSAPP_LID_MAPPING;
+      }
+    });
+
+    it("resolves a LID that arrives with the WhatsApp suffix", () => {
+      process.env.WHATSAPP_LID_MAPPING = "123456789012345:6281234567890";
+      try {
+        expect(normalizePhoneNumber("123456789012345@lid")).toBe("6281234567890");
+        expect(isSamePhoneNumber("123456789012345@lid", "+62 812-3456-7890")).toBe(true);
+      } finally {
+        delete process.env.WHATSAPP_LID_MAPPING;
+      }
+    });
+
+    it("recognizes one number in its local, bare and JID forms", () => {
+      expect(isSamePhoneNumber("084613330000", "6284613330000")).toBe(true);
+      expect(isSamePhoneNumber("84613330000", "+62 846-1333-0000")).toBe(true);
+      expect(isSamePhoneNumber("6284613330000@s.whatsapp.net", "084613330000")).toBe(true);
+    });
+
+    it("tells two different numbers apart", () => {
+      expect(isSamePhoneNumber("6281427530000", "084613330000")).toBe(false);
+    });
+
+    it("matches nothing while no number is configured", () => {
+      expect(isSamePhoneNumber("6284613330000", "")).toBe(false);
+      expect(isSamePhoneNumber("6284613330000", undefined)).toBe(false);
     });
   });
 
@@ -561,7 +621,7 @@ describe("Comprehensive 43-Gap Resolution Test Suite", () => {
   describe("Gap 31: /aktifkan & /unblock", () => {
     it("should unblock user with /aktifkan", async () => {
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo);
-      const res = await handler.handleCommand("6281346367235", "/aktifkan 08123456789");
+      const res = await handler.handleCommand("6284613330000", "/aktifkan 08123456789");
       expect(res.handled).toBe(true);
       expect(mockUserRepo.setUserStatus).toHaveBeenCalledWith("08123456789", "active");
       expect(res.responseMessage).toContain("PEMBUKAAN BLOKIR BERHASIL");
@@ -569,7 +629,7 @@ describe("Comprehensive 43-Gap Resolution Test Suite", () => {
 
     it("should unblock user with /unblock", async () => {
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo);
-      const res = await handler.handleCommand("6281346367235", "/unblock budi");
+      const res = await handler.handleCommand("6284613330000", "/unblock budi");
       expect(res.handled).toBe(true);
       expect(mockUserRepo.setUserStatus).toHaveBeenCalledWith("budi", "active");
     });
@@ -581,7 +641,7 @@ describe("Comprehensive 43-Gap Resolution Test Suite", () => {
   describe("Gap 35: /saldo bulan lalu redirect to /laporan", () => {
     it("should redirect /saldo bulan lalu to /laporan", async () => {
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo);
-      const res = await handler.handleCommand("6281346367235", "/saldo bulan lalu");
+      const res = await handler.handleCommand("6284613330000", "/saldo bulan lalu");
       expect(res.handled).toBe(true);
       expect(res.responseMessage).toContain("/laporan");
       expect(res.responseMessage).toContain("real-time");
@@ -589,7 +649,7 @@ describe("Comprehensive 43-Gap Resolution Test Suite", () => {
 
     it("should redirect /saldo juli to /laporan", async () => {
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo);
-      const res = await handler.handleCommand("6281346367235", "/saldo juli");
+      const res = await handler.handleCommand("6284613330000", "/saldo juli");
       expect(res.handled).toBe(true);
       expect(res.responseMessage).toContain("/laporan");
     });
@@ -602,13 +662,13 @@ describe("Comprehensive 43-Gap Resolution Test Suite", () => {
     it("should reject any message or command from blocked users", async () => {
       const blockedUserRepo: any = {
         getUser: vi.fn().mockResolvedValue({
-          phone_number: "628999999999",
+          phone_number: "628471310000",
           name: "Blocked User",
           role: "member",
           status: "blocked",
         }),
         getOrCreateUser: vi.fn().mockResolvedValue({
-          phone_number: "628999999999",
+          phone_number: "628471310000",
           name: "Blocked User",
           role: "member",
           status: "blocked",
@@ -627,7 +687,7 @@ describe("Comprehensive 43-Gap Resolution Test Suite", () => {
       const msgHandler = new MessageHandler(blockedUserRepo, mockTrxRepo, mockChatRepo);
 
       const incomingMsg: any = {
-        key: { remoteJid: "628999999999@s.whatsapp.net", fromMe: false, id: "MSG_BLOCK_1" },
+        key: { remoteJid: "628471310000@s.whatsapp.net", fromMe: false, id: "MSG_BLOCK_1" },
         message: { conversation: "Beli bensin 50rb" },
         pushName: "Blocked User",
       };
@@ -635,7 +695,7 @@ describe("Comprehensive 43-Gap Resolution Test Suite", () => {
       await msgHandler.processIncomingMessage(mockSock, incomingMsg);
 
       expect(mockSock.sendMessage).toHaveBeenCalledWith(
-        "628999999999@s.whatsapp.net",
+        "628471310000@s.whatsapp.net",
         expect.objectContaining({
           text: expect.stringContaining("Akses nomor Anda telah dinonaktifkan"),
         }),
@@ -661,7 +721,7 @@ describe("Comprehensive 43-Gap Resolution Test Suite", () => {
       const msgHandler = new MessageHandler(mockUserRepo, mockTrxRepo, mockChatRepo);
 
       const groupChatter: any = {
-        key: { remoteJid: "1234567890-group@g.us", participant: "6281346367235@s.whatsapp.net", fromMe: false, id: "GRP_CHAT_1" },
+        key: { remoteJid: "1234567890-group@g.us", participant: "6284613330000@s.whatsapp.net", fromMe: false, id: "GRP_CHAT_1" },
         message: { conversation: "Besok meeting jam berapa ya teman-teman?" },
         pushName: "Ayah",
       };
@@ -683,7 +743,7 @@ describe("Comprehensive 43-Gap Resolution Test Suite", () => {
       const msgHandler = new MessageHandler(mockUserRepo, mockTrxRepo, mockChatRepo);
 
       const groupCommand: any = {
-        key: { remoteJid: "1234567890-group@g.us", participant: "6281346367235@s.whatsapp.net", fromMe: false, id: "GRP_CMD_1" },
+        key: { remoteJid: "1234567890-group@g.us", participant: "6284613330000@s.whatsapp.net", fromMe: false, id: "GRP_CMD_1" },
         message: { conversation: "/menu" },
         pushName: "Ayah",
       };
@@ -734,7 +794,7 @@ describe("Comprehensive 43-Gap Resolution Test Suite", () => {
         "Belanja Kasir 274000 Kafe Mammi tanggal 21 Agustus Cash",
         mockTrxRepo,
         true,
-        "62811422404"
+        "62835100000"
       );
       expect(res.isQuery).toBe(false);
     });
@@ -742,7 +802,7 @@ describe("Comprehensive 43-Gap Resolution Test Suite", () => {
     it("should extract date and clean merchant in /pemasukan", async () => {
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo);
       const res = await handler.handleCommand(
-        "62811422404",
+        "62835100000",
         "/Pemasukan 1351000 Kafe Mammi tanggal 21 Agustus Mandiri"
       );
       expect(res.handled).toBe(true);
@@ -760,7 +820,7 @@ describe("Comprehensive 43-Gap Resolution Test Suite", () => {
     it("should support /pengeluaran with date and pocket", async () => {
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo);
       const res = await handler.handleCommand(
-        "62811422404",
+        "62835100000",
         "/pengeluaran 274000 Belanja Kasir Kafe Mammi tanggal 21 Agustus Cash"
       );
       expect(res.handled).toBe(true);
@@ -781,7 +841,7 @@ describe("Comprehensive 43-Gap Resolution Test Suite", () => {
         "Bagaimana caranya menginput data pengeluaran",
         mockTrxRepo,
         true,
-        "62811422404"
+        "62835100000"
       );
       expect(res.isQuery).toBe(true);
       expect(res.replyText).toContain("CARA MENCATAT PENGELUARAN BELANJA");
@@ -794,7 +854,7 @@ describe("Comprehensive 43-Gap Resolution Test Suite", () => {
         "Gimana cara catat pemasukan?",
         mockTrxRepo,
         true,
-        "62811422404"
+        "62835100000"
       );
       expect(res.isQuery).toBe(true);
       expect(res.replyText).toContain("CARA MENCATAT PEMASUKAN UANG");

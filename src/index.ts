@@ -129,7 +129,7 @@ async function bootstrap() {
               <div style="background:#fff;max-width:440px;margin:auto;padding:32px 24px;border-radius:16px;box-shadow:0 4px 24px rgba(0,0,0,0.08);">
                 <div style="font-size:48px;margin-bottom:12px;">✅</div>
                 <h2 style="color:#0f5132;margin:0 0 10px;">Executive WhatsApp Terhubung!</h2>
-                <p style="color:#4b5563;font-size:14px;line-height:1.5;">Nomor <b>${config.EVOLUTION_AGENT_PHONE || "087864550486"}</b> aktif dengan mesin <b>Direct Baileys NativeFlow</b> dan siap melayani percakapan.</p>
+                <p style="color:#4b5563;font-size:14px;line-height:1.5;">Nomor <b>${config.EVOLUTION_AGENT_PHONE || "(belum diatur)"}</b> aktif dengan mesin <b>Direct Baileys NativeFlow</b> dan siap melayani percakapan.</p>
                 <div style="margin-top:20px;padding:12px;background:#d1e7dd;border-radius:8px;color:#0f5132;font-size:14px;font-weight:600;">Status: ONLINE (Direct Baileys)</div>
               </div>
             </body>
@@ -152,7 +152,7 @@ async function bootstrap() {
           <body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;text-align:center;padding:30px 16px;background:#f0f2f5;color:#1c1e21;">
             <div style="background:#fff;max-width:440px;margin:auto;padding:28px 20px;border-radius:16px;box-shadow:0 4px 24px rgba(0,0,0,0.08);">
               <h2 style="margin:0 0 6px;color:#111827;font-size:20px;">Scan QR Executive Assistant</h2>
-              <p style="color:#6b7280;font-size:13px;margin:0 0 18px;">Nomor: <b>${config.EVOLUTION_AGENT_PHONE || "087864550486"}</b> | Auto-refresh setiap 4 detik</p>
+              <p style="color:#6b7280;font-size:13px;margin:0 0 18px;">Nomor: <b>${config.EVOLUTION_AGENT_PHONE || "(belum diatur)"}</b> | Auto-refresh setiap 4 detik</p>
               
               ${
                 qrCodeImageUrl
@@ -162,7 +162,7 @@ async function bootstrap() {
               
               <div style="text-align:left;background:#f9fafb;padding:16px;border-radius:10px;margin-top:20px;font-size:13px;color:#374151;line-height:1.6;border:1px solid #e5e7eb;">
                 <b style="color:#111827;">Petunjuk Tautkan:</b><br/>
-                1. Buka <b>WhatsApp Business</b> di HP (${config.EVOLUTION_AGENT_PHONE || "087864550486"})<br/>
+                1. Buka <b>WhatsApp Business</b> di HP (${config.EVOLUTION_AGENT_PHONE || "(belum diatur)"})<br/>
                 2. Buka <b>Pengaturan / Settings</b> &rarr; <b>Perangkat Tertaut (Linked Devices)</b><br/>
                 3. Ketuk <b>Tautkan Perangkat</b> lalu arahkan kamera ke QR Code di atas.
               </div>
@@ -202,7 +202,7 @@ async function bootstrap() {
   }
 
   // 4. Initialize WhatsApp Main Kasir Bot & Telegram Executive AI Assistant Bot
-  logger.info("Starting Main WhatsApp Bot Client (0881082854818)...");
+  logger.info("Starting Main WhatsApp Bot Client...");
   const bot = createWhatsAppBot();
   await bot.start();
 

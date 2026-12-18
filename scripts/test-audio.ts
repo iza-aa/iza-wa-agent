@@ -1,8 +1,15 @@
 import fs from "fs";
 import { parseAudioVoiceNote } from "../src/ai/parsers/audio.parser.js";
 
+// Jalankan: npx tsx scripts/test-audio.ts <path file audio>
 async function test() {
-  const audioBuffer = fs.readFileSync("/Users/heizaaa/Desktop/cdev/wa-agent/WhatsApp Audio 2026-08-20 at 07.10.02.opus");
+  const audioPath = process.argv[2];
+  if (!audioPath) {
+    console.error("Usage: npx tsx scripts/test-audio.ts <path-to-audio-file>");
+    process.exit(1);
+  }
+
+  const audioBuffer = fs.readFileSync(audioPath);
   console.log("Audio buffer size:", audioBuffer.length);
 
   const result = await parseAudioVoiceNote(audioBuffer, "audio/ogg");

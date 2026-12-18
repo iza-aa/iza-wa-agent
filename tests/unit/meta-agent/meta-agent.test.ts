@@ -86,7 +86,7 @@ describe("Meta WA True AI Agent Test Suite", () => {
         ],
       };
 
-      const record = await flow.createDraft("6281805332250", "Ayah", draft);
+      const record = await flow.createDraft("6282455140000", "Ayah", draft);
       expect(record.id).toBe("draft_123");
 
       const preview = flow.formatDraftPreview(draft);
@@ -109,13 +109,15 @@ describe("Meta WA True AI Agent Test Suite", () => {
   });
 
   describe("MetaApiClient", () => {
+    const validQuery = new URLSearchParams({
+      "hub.mode": "subscribe",
+      "hub.verify_token": "test-verify-token",
+      "hub.challenge": "CHALLENGE_ACCEPTED_123",
+    });
+
     it("should verify webhook challenge correctly", () => {
-      const client = new MetaApiClient();
-      const validQuery = new URLSearchParams({
-        "hub.mode": "subscribe",
-        "hub.verify_token": "iza_wa_bot_secret_2026",
-        "hub.challenge": "CHALLENGE_ACCEPTED_123",
-      });
+      // Kredensial dummy: nilai asli hanya ada di environment, tidak di kode.
+      const client = new MetaApiClient("test-access-token", "test-phone-id", "test-verify-token");
 
       expect(client.verifyWebhook(validQuery)).toBe("CHALLENGE_ACCEPTED_123");
 
@@ -126,6 +128,20 @@ describe("Meta WA True AI Agent Test Suite", () => {
       });
 
       expect(client.verifyWebhook(invalidQuery)).toBeNull();
+    });
+
+    it("rejects every verification while no verify token is configured", () => {
+      // Kredensial dummy: nilai asli hanya ada di environment, tidak di kode.
+      const client = new MetaApiClient("test-access-token", "test-phone-id", "");
+
+      const emptyToken = new URLSearchParams({
+        "hub.mode": "subscribe",
+        "hub.verify_token": "",
+        "hub.challenge": "CHALLENGE_ACCEPTED_123",
+      });
+
+      expect(client.verifyWebhook(validQuery)).toBeNull();
+      expect(client.verifyWebhook(emptyToken)).toBeNull();
     });
   });
 

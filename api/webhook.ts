@@ -1,5 +1,6 @@
 import { webhookProcessor } from "../src/webhook/webhook.processor.js";
 import { logger } from "../src/utils/logger.js";
+import { isSamePhoneNumber } from "../src/utils/phone.utils.js";
 
 async function sendFonnteReply(target: string, message: string, token?: string) {
   const authToken = token || process.env.FONNTE_TOKEN;
@@ -80,8 +81,9 @@ export default async function handler(req: any, res: any) {
         return res.status(200).json({ status: "ignored_echo" });
       }
 
-      // Ignore if sender is bot itself
-      if (sender.includes("881082854818")) {
+      // Ignore if sender is bot itself. Nomor akun bot dibaca dari
+      // MAIN_BOT_PHONE agar nomor asli tidak tersimpan di repository.
+      if (isSamePhoneNumber(sender, process.env.MAIN_BOT_PHONE)) {
         return res.status(200).json({ status: "ignored_bot_self" });
       }
 

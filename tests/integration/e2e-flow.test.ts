@@ -14,13 +14,13 @@ describe("E2E WhatsApp Flow Integration (Baileys)", () => {
       isSuperAdminAsync: vi.fn().mockResolvedValue(true),
       isWhitelisted: vi.fn().mockResolvedValue(true),
       getUser: vi.fn().mockResolvedValue({
-        phone_number: "6281346367235",
+        phone_number: "6284613330000",
         name: "Ayah",
         role: "super_admin",
         status: "active",
       }),
       getOrCreateUser: vi.fn().mockResolvedValue({
-        phone_number: "6281346367235",
+        phone_number: "6284613330000",
         name: "Rezki Haikal",
         role: "super_admin",
         status: "active",
@@ -33,7 +33,7 @@ describe("E2E WhatsApp Flow Integration (Baileys)", () => {
       generateTransactionId: vi.fn().mockReturnValue("TRX-20260820-E2E1"),
       createTransaction: vi.fn().mockResolvedValue({
         id: "TRX-20260820-E2E1",
-        user_phone: "6281346367235",
+        user_phone: "6284613330000",
         user_name: "Ayah",
         date: "2026-08-20",
         merchant: "Pertamina SPBU",
@@ -61,7 +61,7 @@ describe("E2E WhatsApp Flow Integration (Baileys)", () => {
     const mockWAMessage: any = {
       key: {
         fromMe: false,
-        remoteJid: "6281346367235@s.whatsapp.net",
+        remoteJid: "6284613330000@s.whatsapp.net",
       },
       pushName: "Ayah",
       message: {

@@ -37,7 +37,7 @@ import { executiveBaileysHandler } from "./executive-baileys.handler.js";
 
 export function createExecutiveBot(): { start: () => Promise<void> } {
   const start = async () => {
-    logger.info("Initializing Executive Baileys WhatsApp Socket Client (087864550486)...");
+    logger.info(`Initializing Executive Baileys WhatsApp Socket Client (${config.EVOLUTION_AGENT_PHONE || "belum diatur"})...`);
     setExecutiveStatus("connecting");
 
     const authFolder = "executive_auth_info";
@@ -78,7 +78,7 @@ export function createExecutiveBot(): { start: () => Promise<void> } {
         logger.info("Executive Bot QR Code received. Please scan with WhatsApp on your phone:");
         qrcode.generate(qr, { small: true });
         console.log("\n=======================================================");
-        console.log("📲 SCAN QR CODE DENGAN NOMOR EXECUTIVE (087864550486)");
+        console.log(`📲 SCAN QR CODE DENGAN NOMOR EXECUTIVE (${config.EVOLUTION_AGENT_PHONE || "belum diatur"})`);
         console.log("Buka Pengaturan > Perangkat Tertaut > Tautkan Perangkat");
         console.log("Web QR: http://localhost:" + (process.env.PORT || config.PORT || 3000) + "/qr-executive");
         console.log("=======================================================\n");
@@ -101,7 +101,7 @@ export function createExecutiveBot(): { start: () => Promise<void> } {
         setExecutiveStatus("open");
         setExecutiveQr(null);
         logger.info("Executive Baileys WhatsApp Client is READY and CONNECTED!");
-        console.log("✅ EXECUTIVE BAILEYS ASSISTANT (087864550486) BERHASIL TERSAMBUNG!");
+        console.log(`✅ EXECUTIVE BAILEYS ASSISTANT (${config.EVOLUTION_AGENT_PHONE || "belum diatur"}) BERHASIL TERSAMBUNG!`);
       }
     });
 

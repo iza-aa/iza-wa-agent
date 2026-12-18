@@ -32,7 +32,7 @@ export interface ListSection {
 
 export class BaileysInteractiveClient {
   /**
-   * Normalize any phone/JID into a valid WhatsApp user JID (e.g. 6281346367235@s.whatsapp.net)
+   * Normalize any phone/JID into a valid WhatsApp user JID (e.g. 6281234567890@s.whatsapp.net)
    */
   private formatJid(target: string, fallbackPhone?: string): string {
     if (target && (target.endsWith("@s.whatsapp.net") || target.endsWith("@lid"))) {

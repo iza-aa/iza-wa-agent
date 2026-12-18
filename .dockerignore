@@ -1,0 +1,21 @@
+# Jangan pernah masuk ke image container: kredensial dan state sesi lokal.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+service-account.json
+baileys_auth_info/
+executive_auth_info/
+.wwebjs_auth/
+.wwebjs_cache/
+
+# Yang tidak dipakai saat runtime.
+.git
+node_modules
+dist
+_archived
+check.py
+tests
+*.log
+.DS_Store

@@ -7,19 +7,32 @@ export interface InteractiveButton {
 }
 
 export class EvolutionApiClient {
-  private get apiUrl(): string {
-    return (config.EVOLUTION_API_URL || "http://localhost:8080").replace(/\/+$/, "");
-  }
+  private readonly apiKey: string;
+  private readonly instance: string;
+  private readonly apiUrl: string;
 
-  private get apiKey(): string {
-    return config.EVOLUTION_API_KEY || "iza_evolution_secret_key_2026";
-  }
-
-  private get instance(): string {
-    return config.EVOLUTION_INSTANCE_NAME || "iza-executive";
+  // The values come from the environment unless the caller (a test, for
+  // instance) supplies them.
+  constructor(
+    apiKey = config.EVOLUTION_API_KEY,
+    instance = config.EVOLUTION_INSTANCE_NAME,
+    apiUrl = config.EVOLUTION_API_URL,
+  ) {
+    this.apiKey = apiKey;
+    this.instance = instance;
+    this.apiUrl = (apiUrl || "http://localhost:8080").replace(/\/+$/, "");
   }
 
   private get headers(): Record<string, string> {
+    // Every request builds its headers inside its try block, so an
+    // unconfigured Evolution API fails each send with this message
+    // instead of sending an empty key to an unnamed instance.
+    if (!this.apiKey || !this.instance) {
+      throw new Error(
+        "Evolution API is not configured: set EVOLUTION_API_KEY and EVOLUTION_INSTANCE_NAME.",
+      );
+    }
+
     return {
       apikey: this.apiKey,
       "Content-Type": "application/json",

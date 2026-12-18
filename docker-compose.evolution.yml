@@ -7,9 +7,9 @@ services:
       - "8080:8080"
     environment:
       - SERVER_PORT=8080
-      - AUTHENTICATION_API_KEY=iza_evolution_secret_key_2026
+      - AUTHENTICATION_API_KEY=${EVOLUTION_API_KEY:?EVOLUTION_API_KEY_is_not_set}
       - DATABASE_PROVIDER=postgresql
-      - DATABASE_CONNECTION_URI=postgresql://postgres:iza_secret_pg_2026@postgres:5432/evolution?schema=public
+      - DATABASE_CONNECTION_URI=postgresql://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD_is_not_set}@postgres:5432/evolution?schema=public
       - DATABASE_SAVE_DATA_INSTANCE=true
       - DATABASE_SAVE_DATA_NEW_MESSAGE=true
       - DATABASE_SAVE_MESSAGE_UPDATE=true
@@ -32,7 +32,7 @@ services:
     restart: always
     environment:
       - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD=iza_secret_pg_2026
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD_is_not_set}
       - POSTGRES_DB=evolution
     volumes:
       - evolution_pgdata:/var/lib/postgresql/data
