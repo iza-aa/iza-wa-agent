@@ -103,7 +103,7 @@ Verified test coverage includes:
 ## 🚀 Getting Started
 
 ### Prerequisites
-- Node.js `>= 20.x`
+- Node.js 22.12 or newer on the 22 line, 24, or 26 and newer (the range `vitest`, the test tool, accepts)
 - Supabase Project & Google Cloud Service Account
 
 ### Quickstart
