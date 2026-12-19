@@ -103,7 +103,7 @@ Verified test coverage includes:
 ## 🚀 Getting Started
 
 ### Prerequisites
-- Node.js `>= 20.x`
+- Node.js `>= 22.12` (versi minimum yang diminta `vitest`, alat tes proyek ini)
 - Supabase Project & Google Cloud Service Account
 
 ### Quickstart
