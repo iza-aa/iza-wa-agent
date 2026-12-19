@@ -1,10 +1,9 @@
 import { execFile, exec } from "child_process";
 import { promisify } from "util";
 import fs from "fs";
-import path from "path";
 import { geminiKeyManager } from "../ai/gemini-client.js";
 import { AgentDecisionResponse } from "./agent-persona.js";
-import { getHomeDir } from "../utils/home-dir.js";
+import { getHomeDir, homeBinaryCandidates } from "../utils/home-dir.js";
 import { logger } from "../utils/logger.js";
 
 const execFileAsync = promisify(execFile);
@@ -26,15 +25,11 @@ export class AgyConnector {
       return defaultPath;
     }
 
-    const homeDir = getHomeDir();
     const candidatePaths = [
       defaultPath,
       "/usr/local/bin/agy",
       "/usr/bin/agy",
-      path.join(homeDir, ".local", "bin", "agy"),
-      path.join(homeDir, ".gemini", "antigravity", "bin", "agy"),
-      path.join(homeDir, ".cargo", "bin", "agy"),
-      path.join(homeDir, ".npm-global", "bin", "agy"),
+      ...homeBinaryCandidates(getHomeDir(), "agy"),
     ];
 
     for (const p of candidatePaths) {
