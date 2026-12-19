@@ -304,6 +304,16 @@ export class ConfirmationFlow {
 
       // 4. USER MANAGEMENT ACTION
       if (actionType === "MANAGE_USER") {
+        // Jalur perintah langsung sudah digerbangi di command.handler.ts; aksi yang
+        // lewat draf AI harus dicek di sini, saat drafnya dikonfirmasi.
+        const isSuperAdmin = await this.userRepo.isSuperAdminAsync(userPhone);
+        if (!isSuperAdmin) {
+          return {
+            success: false,
+            replyText: "⚠️ Aksi manajemen pengguna hanya dapat dikonfirmasi oleh Super Admin.",
+          };
+        }
+
         const uDraft = draftRecord.payload as UserActionDraft;
         const targetPhone = uDraft.target_phone.replace(/[^0-9]/g, "");
 
