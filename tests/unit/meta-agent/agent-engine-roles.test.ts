@@ -264,6 +264,18 @@ describe("AgentEngine super-admin gates", () => {
       expect(createDraftMock).not.toHaveBeenCalled();
     });
 
+    it("offers no delete draft to a message without a sender, without the lookup", async () => {
+      // Tanpa nomor pengirim, pencarian transaksi terakhir akan menjawab transaksi
+      // siapa pun; draf tidak boleh ditawarkan berdasarkan itu.
+      const { engine, trxRepo } = makeEngine(false, { getLatestTransaction: vi.fn().mockResolvedValue(OWN_LATEST) });
+      chatMock.mockResolvedValue(deleteAnswer);
+      const res = await send(engine, "", "hapus H123");
+      expect(res.success).toBe(false);
+      expect(res.reply).toContain("transaksi terakhir milik sendiri");
+      expect(trxRepo.getLatestTransaction).not.toHaveBeenCalled();
+      expect(createDraftMock).not.toHaveBeenCalled();
+    });
+
     it("says the transaction was not found, without a draft or a role lookup", async () => {
       const { engine, userRepo } = makeEngine(
         false,
