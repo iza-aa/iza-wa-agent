@@ -5,10 +5,20 @@ const SUPER_ADMIN_PHONE = "628123456789";
 const MEMBER_PHONE = "628123456780";
 
 // vi.mock factories are hoisted above every const, so the shared spies live here.
-const { chatMock, buildContextMock, createDraftMock } = vi.hoisted(() => ({
+const {
+  chatMock,
+  buildContextMock,
+  createDraftMock,
+  getActiveDraftMock,
+  executeConfirmedDraftMock,
+  classifyDecisionMock,
+} = vi.hoisted(() => ({
   chatMock: vi.fn(),
   buildContextMock: vi.fn(),
   createDraftMock: vi.fn(),
+  getActiveDraftMock: vi.fn(),
+  executeConfirmedDraftMock: vi.fn(),
+  classifyDecisionMock: vi.fn(),
 }));
 
 vi.mock("../../../src/google/sheets.service.js", () => ({
@@ -29,10 +39,15 @@ vi.mock("../../../src/meta-agent/context-builder.js", () => ({
 vi.mock("../../../src/meta-agent/agy-connector.js", () => ({
   agyConnector: { chat: chatMock },
 }));
+// ConfirmationFlow di-mock seluruhnya: aturan yang mengamankan ada di sana dan diuji di
+// confirmation-flow-roles.test.ts. Di sini yang diuji adalah pintu masuk mesin.
 vi.mock("../../../src/meta-agent/confirmation-flow.js", () => ({
   ConfirmationFlow: vi.fn().mockImplementation(() => ({
     createDraft: createDraftMock,
-    getActiveDraft: vi.fn().mockResolvedValue(null),
+    getActiveDraft: getActiveDraftMock,
+    executeConfirmedDraft: executeConfirmedDraftMock,
+    classifyUserDecision: classifyDecisionMock,
+    cancelActiveDraft: vi.fn().mockResolvedValue("dibatalkan"),
     formatDraftPreview: vi.fn().mockReturnValue("(pratinjau draf)"),
   })),
 }));
@@ -40,25 +55,32 @@ vi.mock("../../../src/meta-agent/confirmation-flow.js", () => ({
 import { AgentEngine } from "../../../src/meta-agent/agent-engine.js";
 import { googleSheetsService } from "../../../src/google/sheets.service.js";
 
-function makeEngine(confirmerIsSuperAdmin: boolean) {
+// Transaksi dummy: secara default ini transaksi terakhir milik pengirim.
+const OWN_LATEST = { id: "T026-H123", merchant: "Toko Dummy", total_amount: 15000, date: "2026-12-19" };
+
+function makeEngine(confirmerIsSuperAdmin: boolean, trxRepoOverrides: Record<string, any> = {}) {
   const userRepo = {
     isSuperAdminAsync: vi.fn().mockResolvedValue(confirmerIsSuperAdmin),
+    updateUserName: vi.fn().mockResolvedValue(undefined),
   };
   const trxRepo = {
     getWalletBalance: vi.fn().mockResolvedValue({ balance: 5000000 }),
+    findTransactionByIdOrShortCode: vi.fn().mockResolvedValue(OWN_LATEST),
+    getTransactionWithItems: vi.fn().mockResolvedValue({ trx: OWN_LATEST, items: [] }),
+    getLatestTransaction: vi.fn().mockResolvedValue(OWN_LATEST),
+    ...trxRepoOverrides,
   };
   const engine = new AgentEngine({} as any, trxRepo as any, userRepo as any, {} as any, {} as any);
-  return { engine, userRepo };
+  return { engine, userRepo, trxRepo };
 }
 
 function send(engine: AgentEngine, userPhone: string, messageText: string) {
   return engine.processIncomingMessage({ userPhone, userName: "Budi Test", messageText });
 }
 
-// Jawaban AI yang menghasilkan draf untuk perintah khusus Super Admin
-// (/hapus, /edit, /transfer, /tambah, /budget, /tagihan, /export).
+// Jawaban AI untuk perintah yang khusus Super Admin (/edit, /transfer, /tambah, /budget,
+// /tagihan, /export). Draf penghapusan tidak ada di sini: diuji terpisah di bawah.
 const ADMIN_ONLY_ANSWERS: Array<[string, Record<string, any>]> = [
-  ["DRAFT_DELETE", { response_type: "DRAFT_DELETE", reply_text: "hapus?", delete_draft: { transaction_id: "T026-H123" } }],
   ["DRAFT_EDIT", { response_type: "DRAFT_EDIT", reply_text: "ubah?", edit_draft: { transaction_id: "T026-H123", changes: { total_amount: 15000 }, summary: "ubah nominal" } }],
   ["DRAFT_TRANSFER", { response_type: "DRAFT_TRANSFER", reply_text: "mutasi?", transfer_draft: { source_pocket: "Cash", target_pocket: "Mandiri", amount: 50000 } }],
   ["DRAFT_USER_ACTION", { response_type: "DRAFT_USER_ACTION", reply_text: "tambah?", user_draft: { action: "ADD", target_phone: "6281234567890" } }],
@@ -69,8 +91,18 @@ const ADMIN_ONLY_ANSWERS: Array<[string, Record<string, any>]> = [
 
 describe("AgentEngine super-admin gates", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    // Nilai dari tes sebelumnya tidak boleh bocor ke tes berikutnya, jadi semuanya
+    // di-reset, bukan sekadar di-clear.
+    chatMock.mockReset();
+    buildContextMock.mockReset();
     buildContextMock.mockResolvedValue("dummy context");
+    createDraftMock.mockReset();
+    getActiveDraftMock.mockReset();
+    getActiveDraftMock.mockResolvedValue(null);
+    executeConfirmedDraftMock.mockReset();
+    classifyDecisionMock.mockReset();
+    classifyDecisionMock.mockReturnValue({ type: "CONFIRM" });
+    vi.mocked(googleSheetsService.syncFromSheetToDatabase).mockClear();
   });
 
   it.each(["/sync", "sync", "sinkronkan data"])('refuses "%s" from a member before any sync runs', async (text) => {
@@ -124,5 +156,144 @@ describe("AgentEngine super-admin gates", () => {
       { id: "CONFIRM_ACTION", title: "✅ Simpan Sekarang" },
       { id: "CANCEL_ACTION", title: "❌ Batalkan" },
     ]);
+  });
+
+  it("does not look up the role for an ordinary answer", async () => {
+    const { engine, userRepo } = makeEngine(false);
+    chatMock.mockResolvedValue({ response_type: "ANSWER_QUERY", reply_text: "jawaban biasa", suggested_buttons: [] });
+    const res = await send(engine, MEMBER_PHONE, "halo");
+    expect(res.success).toBe(true);
+    expect(res.reply).toBe("jawaban biasa");
+    expect(userRepo.isSuperAdminAsync).not.toHaveBeenCalled();
+  });
+
+  it("still lets a member update their own name", async () => {
+    const { engine, userRepo } = makeEngine(false);
+    chatMock.mockResolvedValue({ response_type: "UPDATE_NAME", reply_text: "", new_name: "Budi Baru" });
+    const res = await send(engine, MEMBER_PHONE, "panggil saya Budi Baru");
+    expect(res.success).toBe(true);
+    expect(res.reply).toContain("Nama Berhasil Diperbarui");
+    expect(userRepo.updateUserName).toHaveBeenCalledWith(MEMBER_PHONE, "Budi Baru");
+  });
+
+  it("creates no draft when the role lookup itself fails", async () => {
+    const { engine, userRepo } = makeEngine(true);
+    userRepo.isSuperAdminAsync.mockRejectedValue(new Error("db down"));
+    chatMock.mockResolvedValue(ADMIN_ONLY_ANSWERS[0][1]);
+    await expect(send(engine, SUPER_ADMIN_PHONE, "ubah transaksi")).rejects.toThrow("db down");
+    expect(createDraftMock).not.toHaveBeenCalled();
+  });
+
+  it("hands a confirmed pending draft to ConfirmationFlow and returns its verdict", async () => {
+    const { engine } = makeEngine(false);
+    const activeDraft = {
+      id: "PA-TEST-001",
+      user_phone: MEMBER_PHONE,
+      user_name: "Budi Test",
+      action_type: "DELETE_TRANSACTION",
+      payload: { transaction_id: "T026-H120" },
+      status: "PENDING",
+    };
+    getActiveDraftMock.mockResolvedValue(activeDraft);
+    executeConfirmedDraftMock.mockResolvedValue({ success: false, replyText: "⚠️ ditolak saat konfirmasi" });
+
+    const res = await send(engine, MEMBER_PHONE, "ya");
+
+    expect(executeConfirmedDraftMock).toHaveBeenCalledWith(activeDraft, undefined, undefined);
+    expect(res).toEqual({ reply: "⚠️ ditolak saat konfirmasi", success: false });
+    expect(createDraftMock).not.toHaveBeenCalled();
+  });
+
+  // /batal mengizinkan anggota mengurungkan transaksi terakhir miliknya sendiri. Lewat
+  // AI, draf penghapusan ditawarkan kepada anggota hanya untuk transaksi itu; aturan yang
+  // mengamankan tetap di ConfirmationFlow.executeConfirmedDraft.
+  describe("DRAFT_DELETE (aturan /batal untuk anggota)", () => {
+    const deleteAnswer = { response_type: "DRAFT_DELETE", reply_text: "hapus?", delete_draft: { transaction_id: "H123" } };
+
+    it("offers the delete draft to a member when the target is their own latest transaction", async () => {
+      const { engine, trxRepo } = makeEngine(false);
+      chatMock.mockResolvedValue(deleteAnswer);
+      const res = await send(engine, MEMBER_PHONE, "batalkan transaksi terakhir");
+      expect(res.success).toBe(true);
+      expect(trxRepo.getLatestTransaction).toHaveBeenCalledWith(MEMBER_PHONE);
+      expect(createDraftMock).toHaveBeenCalledWith(MEMBER_PHONE, "Budi Test", "DELETE_TRANSACTION", expect.objectContaining({ transaction_id: "T026-H123" }));
+      expect(res.buttons).toEqual([
+        { id: "CONFIRM_ACTION", title: "🗑️ Ya, Hapus Sekarang" },
+        { id: "CANCEL_ACTION", title: "❌ Batalkan" },
+      ]);
+    });
+
+    it("refuses a member whose target is not their latest transaction, without offering a draft", async () => {
+      const { engine } = makeEngine(false, { getLatestTransaction: vi.fn().mockResolvedValue({ id: "T026-H120" }) });
+      chatMock.mockResolvedValue(deleteAnswer);
+      const res = await send(engine, MEMBER_PHONE, "hapus H120");
+      expect(res.success).toBe(false);
+      expect(res.reply).toContain("transaksi terakhir milik sendiri");
+      expect(res.buttons).toBeUndefined();
+      expect(createDraftMock).not.toHaveBeenCalled();
+    });
+
+    it("refuses a member who has no transaction of their own, without offering a draft", async () => {
+      const { engine } = makeEngine(false, { getLatestTransaction: vi.fn().mockResolvedValue(null) });
+      chatMock.mockResolvedValue(deleteAnswer);
+      const res = await send(engine, MEMBER_PHONE, "batalkan transaksi terakhir");
+      expect(res.success).toBe(false);
+      expect(res.reply).toContain("transaksi terakhir milik sendiri");
+      expect(createDraftMock).not.toHaveBeenCalled();
+    });
+
+    it("lets a super admin delete any transaction without the latest-transaction lookup", async () => {
+      const { engine, trxRepo } = makeEngine(true);
+      chatMock.mockResolvedValue(deleteAnswer);
+      const res = await send(engine, SUPER_ADMIN_PHONE, "hapus H123");
+      expect(res.success).toBe(true);
+      expect(trxRepo.getLatestTransaction).not.toHaveBeenCalled();
+      expect(createDraftMock).toHaveBeenCalledWith(SUPER_ADMIN_PHONE, "Budi Test", "DELETE_TRANSACTION", expect.anything());
+    });
+  });
+
+  // Tombol "Buat PDF" pada jawaban biasa mengarah ke ekspor PDF, yang khusus Super
+  // Admin: kepada anggota tombol itu tidak ditawarkan, bukan ditolak setelah ditekan.
+  describe("tombol Buat PDF pada jawaban biasa", () => {
+    const PDF_BUTTON = { id: "GENERATE_PDF", title: "📄 Buat PDF" };
+    const SHEET_BUTTON = { id: "SPREADSHEET", title: "📑 Spreadsheet" };
+    const rekapAnswer = (suggested_buttons: Array<{ id: string; title: string }>) => ({
+      response_type: "ANSWER_QUERY",
+      reply_text: "rekap bulan ini",
+      suggested_buttons,
+    });
+
+    it("removes the PDF button from a member's answer", async () => {
+      const { engine } = makeEngine(false);
+      chatMock.mockResolvedValue(rekapAnswer([PDF_BUTTON, SHEET_BUTTON]));
+      const res = await send(engine, MEMBER_PHONE, "rekap");
+      expect(res.success).toBe(true);
+      expect(res.reply).toBe("rekap bulan ini");
+      expect(res.buttons).toEqual([SHEET_BUTTON]);
+    });
+
+    it("sends no buttons when the PDF button was the only one", async () => {
+      const { engine } = makeEngine(false);
+      chatMock.mockResolvedValue(rekapAnswer([PDF_BUTTON]));
+      const res = await send(engine, MEMBER_PHONE, "rekap");
+      expect(res.success).toBe(true);
+      expect(res.buttons).toBeUndefined();
+    });
+
+    it("keeps the PDF button for a super admin", async () => {
+      const { engine } = makeEngine(true);
+      chatMock.mockResolvedValue(rekapAnswer([PDF_BUTTON, SHEET_BUTTON]));
+      const res = await send(engine, SUPER_ADMIN_PHONE, "rekap");
+      expect(res.success).toBe(true);
+      expect(res.buttons).toEqual([PDF_BUTTON, SHEET_BUTTON]);
+    });
+
+    it("does not look up the role when the answer carries no PDF button", async () => {
+      const { engine, userRepo } = makeEngine(false);
+      chatMock.mockResolvedValue(rekapAnswer([SHEET_BUTTON]));
+      const res = await send(engine, MEMBER_PHONE, "rekap");
+      expect(res.success).toBe(true);
+      expect(userRepo.isSuperAdminAsync).not.toHaveBeenCalled();
+    });
   });
 });

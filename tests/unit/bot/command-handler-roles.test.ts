@@ -154,7 +154,7 @@ describe("CommandHandler: perintah yang hanya untuk Super Admin", () => {
       expect(mockTrxRepo.deleteTransaction).toHaveBeenCalledWith("TRX-TEST-001");
     });
 
-    it("ID yang tidak ada dibalas tidak ditemukan: repository tidak menghapus apa pun", async () => {
+    it("super admin menghapus ID yang tidak ada: dibalas tidak ditemukan", async () => {
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo);
       const res = await handler.handleCommand(SUPER_ADMIN_PHONE, "/hapus TRX-TEST-404");
       expect(res.handled).toBe(true);

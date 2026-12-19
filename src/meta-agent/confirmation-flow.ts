@@ -168,7 +168,8 @@ export class ConfirmationFlow {
     const userName = draftRecord.user_name || "User";
 
     try {
-      // Anggota hanya mengonfirmasi draf transaksi. Semua jenis aksi lain memakai
+      // Anggota mengonfirmasi draf transaksi, dan boleh mengurungkan transaksi terakhir
+      // miliknya sendiri (aturan yang sama dengan /batal). Semua jenis aksi lain memakai
       // perintah langsung yang khusus Super Admin (menu Super Admin di
       // formatHelpMessage dan gerbang di command.handler.ts): /hapus, /edit,
       // /transfer, /budget, /tagihan, dan manajemen pengguna. Jenis aksi yang belum
@@ -177,11 +178,19 @@ export class ConfirmationFlow {
       if (actionType !== "CREATE_TRANSACTION") {
         const isSuperAdmin = await this.userRepo.isSuperAdminAsync(userPhone);
         if (!isSuperAdmin) {
-          await this.pendingRepo.cancelAction(draftRecord.id, userPhone);
-          return {
-            success: false,
-            replyText: "⚠️ Aksi ini hanya dapat dikonfirmasi oleh Super Admin. Draf telah dibatalkan.",
-          };
+          const ownLatest =
+            actionType === "DELETE_TRANSACTION" && (await this.isOwnLatestTransaction(draftRecord, userPhone));
+          if (!ownLatest) {
+            logger.warn({ draftId: draftRecord.id, actionType }, "Refused a draft confirmation from a member");
+            await this.pendingRepo.cancelAction(draftRecord.id, userPhone);
+            return {
+              success: false,
+              replyText:
+                actionType === "DELETE_TRANSACTION"
+                  ? "⚠️ Anggota hanya dapat membatalkan transaksi terakhir milik sendiri. Untuk transaksi lain, minta Super Admin. Draf telah dibatalkan."
+                  : "⚠️ Aksi ini hanya dapat dikonfirmasi oleh Super Admin. Draf telah dibatalkan.",
+            };
+          }
         }
       }
 
@@ -501,6 +510,19 @@ export class ConfirmationFlow {
         replyText: `⚠️ Terjadi kendala saat memproses aksi: ${err?.message || "Kesalahan database"}. Silakan coba lagi.`,
       };
     }
+  }
+
+  // Aturan /batal di command.handler.ts: anggota hanya boleh mengurungkan transaksi
+  // terakhir yang tercatat atas namanya. ID di draf bisa berupa kode pendek, jadi
+  // diselesaikan dulu dengan cara yang sama seperti deleteTransaction.
+  private async isOwnLatestTransaction(draftRecord: PendingActionRecord, userPhone: string): Promise<boolean> {
+    const targetId = (draftRecord.payload as DeleteDraft | undefined)?.transaction_id;
+    if (!targetId) return false;
+    const [target, latest] = await Promise.all([
+      this.trxRepo.findTransactionByIdOrShortCode(String(targetId)),
+      this.trxRepo.getLatestTransaction(userPhone),
+    ]);
+    return !!target && !!latest && target.id === latest.id;
   }
 
   /**

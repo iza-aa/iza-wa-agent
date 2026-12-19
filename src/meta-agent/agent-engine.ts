@@ -29,10 +29,11 @@ export interface AgentProcessResult {
 
 // Jawaban AI untuk perintah yang khusus Super Admin: satu lawan satu dengan draf
 // yang ditolak di ConfirmationFlow.executeConfirmedDraft, ditambah ekspor PDF.
-// /export pdf, /hapus, /edit, /transfer, /budget, /tagihan ada di menu Super Admin
-// (formatHelpMessage) dan di belakang gerbang command.handler.ts.
+// /export pdf, /edit, /transfer, /budget, /tagihan ada di menu Super Admin
+// (formatHelpMessage) dan di belakang gerbang command.handler.ts. Draf penghapusan
+// tidak termasuk: anggota boleh mengurungkan transaksi terakhir miliknya sendiri,
+// dengan aturan /batal (lihat Case 3B).
 const SUPER_ADMIN_RESPONSE_TYPES: ReadonlySet<string> = new Set([
-  "DRAFT_DELETE",
   "DRAFT_EDIT",
   "DRAFT_TRANSFER",
   "DRAFT_USER_ACTION",
@@ -40,6 +41,10 @@ const SUPER_ADMIN_RESPONSE_TYPES: ReadonlySet<string> = new Set([
   "DRAFT_BILL_ACTION",
   "EXPORT_PDF",
 ]);
+
+// Tombol pada jawaban biasa yang mengarah ke aksi khusus Super Admin. Tombol ini
+// tidak ditawarkan kepada anggota, bukan ditolak setelah ditekan.
+const SUPER_ADMIN_BUTTON_IDS: ReadonlySet<string> = new Set(["GENERATE_PDF"]);
 
 export class AgentEngine {
   private contextBuilder: ContextBuilder;
@@ -85,9 +90,10 @@ export class AgentEngine {
       // /sync adalah perintah Super Admin (command.handler.ts); pintasan teks bebas
       // mengikuti aturan yang sama.
       const isSuperAdmin = await this.userRepo.isSuperAdminAsync(userPhone);
-      if (!isSuperAdmin) {
-        return {
-          reply: "⚠️ Sinkronisasi hanya dapat dilakukan oleh Super Admin.",
+          if (!isSuperAdmin) {
+            logger.warn({ action: "sync" }, "Refused the sync shortcut for a member");
+            return {
+              reply: "⚠️ Sinkronisasi hanya dapat dilakukan oleh Super Admin.",
           success: false,
         };
       }
@@ -298,6 +304,7 @@ export class AgentEngine {
     if (SUPER_ADMIN_RESPONSE_TYPES.has(aiResponse.response_type)) {
       const isSuperAdmin = await this.userRepo.isSuperAdminAsync(userPhone);
       if (!isSuperAdmin) {
+        logger.warn({ actionType: aiResponse.response_type }, "Refused a super-admin action for a member");
         return {
           reply: "⚠️ Aksi itu hanya dapat dilakukan oleh Super Admin.",
           success: false,
@@ -337,6 +344,22 @@ export class AgentEngine {
           reply: `⚠️ Transaksi dengan ID \`${del.transaction_id}\` tidak ditemukan di pembukuan kas (mungkin sudah pernah dihapus sebelumnya atau ID salah).\n\nKetik _"10 transaksi terakhir"_ untuk melihat daftar transaksi aktif.`,
           success: false,
         };
+      }
+
+      // /batal membatasi anggota pada transaksi terakhir miliknya sendiri; jalur AI
+      // mengikuti aturan yang sama, supaya anggota tidak ditawari tombol yang pasti
+      // ditolak. Pemeriksaan yang mengamankan ada di
+      // ConfirmationFlow.executeConfirmedDraft.
+      const isSuperAdmin = await this.userRepo.isSuperAdminAsync(userPhone);
+      if (!isSuperAdmin) {
+        const ownLatest = await this.trxRepo.getLatestTransaction(userPhone);
+        if (!ownLatest || ownLatest.id !== found.id) {
+          logger.warn({ actionType: "DRAFT_DELETE" }, "Refused a delete draft for a member: not their latest transaction");
+          return {
+            reply: "⚠️ Anggota hanya dapat membatalkan transaksi terakhir milik sendiri. Untuk transaksi lain, minta Super Admin.",
+            success: false,
+          };
+        }
       }
 
       // Populate draft with REAL database transaction data
@@ -564,10 +587,19 @@ export class AgentEngine {
     }
 
     // Only include buttons if AI explicitly returned actionable suggested buttons (e.g. confirmation)
-    const finalButtons =
+    let finalButtons =
       aiResponse.suggested_buttons && aiResponse.suggested_buttons.length > 0
         ? aiResponse.suggested_buttons
         : undefined;
+
+    // Tombol yang mengarah ke aksi khusus Super Admin dilepas dari jawaban untuk anggota.
+    if (finalButtons?.some((button) => SUPER_ADMIN_BUTTON_IDS.has(button.id))) {
+      const isSuperAdmin = await this.userRepo.isSuperAdminAsync(userPhone);
+      if (!isSuperAdmin) {
+        const kept = finalButtons.filter((button) => !SUPER_ADMIN_BUTTON_IDS.has(button.id));
+        finalButtons = kept.length > 0 ? kept : undefined;
+      }
+    }
 
     return {
       reply: aiResponse.reply_text || "Halo! Ada yang bisa saya bantu terkait pencatatan kas?",
