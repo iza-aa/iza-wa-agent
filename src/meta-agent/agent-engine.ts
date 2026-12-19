@@ -27,6 +27,29 @@ export interface AgentProcessResult {
   pdfFileName?: string;
 }
 
+// Jawaban AI untuk perintah yang khusus Super Admin: satu lawan satu dengan draf
+// yang ditolak di ConfirmationFlow.executeConfirmedDraft, ditambah ekspor PDF.
+// /export pdf, /edit, /transfer, /budget, /tagihan ada di menu Super Admin
+// (formatHelpMessage) dan di belakang gerbang command.handler.ts. Draf penghapusan
+// tidak termasuk: anggota boleh mengurungkan transaksi terakhir miliknya sendiri,
+// dengan aturan /batal (lihat Case 3B).
+const SUPER_ADMIN_RESPONSE_TYPES: ReadonlySet<string> = new Set([
+  "DRAFT_EDIT",
+  "DRAFT_TRANSFER",
+  "DRAFT_USER_ACTION",
+  "DRAFT_BUDGET_ACTION",
+  "DRAFT_BILL_ACTION",
+  "EXPORT_PDF",
+]);
+
+// Tombol pada jawaban biasa yang aksinya ditolak untuk anggota: ekspor PDF,
+// satu-satunya yang gerbangnya ada di mesin ini. Tombol ini tidak ditawarkan
+// kepada anggota, bukan hanya ditolak setelah ditekan. Tombol lain yang menuju
+// perintah khusus Super Admin (mis. SPREADSHEET) tidak masuk daftar karena
+// penanganan tekanannya ada di luar mesin ini; menyembunyikannya di sini tidak
+// menutup jalurnya.
+const MEMBER_REFUSED_BUTTON_IDS: ReadonlySet<string> = new Set(["GENERATE_PDF"]);
+
 export class AgentEngine {
   private contextBuilder: ContextBuilder;
   private confirmationFlow: ConfirmationFlow;
@@ -68,6 +91,17 @@ export class AgentEngine {
       effectiveText.toLowerCase() === "sync" ||
       effectiveText.toLowerCase() === "sinkronkan data"
     ) {
+      // /sync adalah perintah Super Admin (command.handler.ts); pintasan teks bebas
+      // mengikuti aturan yang sama.
+      const isSuperAdmin = await this.userRepo.isSuperAdminAsync(userPhone);
+      if (!isSuperAdmin) {
+        logger.warn({ action: "sync" }, "Refused the sync shortcut for a member");
+        return {
+          reply: "⚠️ Sinkronisasi hanya dapat dilakukan oleh Super Admin.",
+          success: false,
+        };
+      }
+
       try {
         logger.info({ userPhone }, "Triggering Google Sheets -> Supabase sync");
         await googleSheetsService.syncFromSheetToDatabase(this.trxRepo);
@@ -267,6 +301,21 @@ export class AgentEngine {
 
     const aiResponse = await agyConnector.chat(systemPrompt, effectiveText, userPhone);
 
+    // Anggota ditolak di sini, sebelum tombol konfirmasi ditawarkan untuk aksi yang
+    // tidak boleh ia jalankan. Pemeriksaan yang mengamankan ada di
+    // ConfirmationFlow.executeConfirmedDraft; ini supaya anggota tidak diberi
+    // tombol yang pasti ditolak.
+    if (SUPER_ADMIN_RESPONSE_TYPES.has(aiResponse.response_type)) {
+      const isSuperAdmin = await this.userRepo.isSuperAdminAsync(userPhone);
+      if (!isSuperAdmin) {
+        logger.warn({ actionType: aiResponse.response_type }, "Refused a super-admin action for a member");
+        return {
+          reply: "⚠️ Aksi itu hanya dapat dilakukan oleh Super Admin.",
+          success: false,
+        };
+      }
+    }
+
     // Case 3A: Propose creating a new transaction
     if (
       aiResponse.response_type === "DRAFT_TRANSACTION" &&
@@ -299,6 +348,24 @@ export class AgentEngine {
           reply: `⚠️ Transaksi dengan ID \`${del.transaction_id}\` tidak ditemukan di pembukuan kas (mungkin sudah pernah dihapus sebelumnya atau ID salah).\n\nKetik _"10 transaksi terakhir"_ untuk melihat daftar transaksi aktif.`,
           success: false,
         };
+      }
+
+      // /batal membatasi anggota pada transaksi terakhir miliknya sendiri; jalur AI
+      // mengikuti aturan yang sama, supaya anggota tidak ditawari tombol yang pasti
+      // ditolak. Pemeriksaan yang mengamankan ada di
+      // ConfirmationFlow.executeConfirmedDraft. Tanpa nomor pengirim, transaksi
+      // terakhir siapa pun akan tampak sebagai milik pengirim, jadi tidak ada yang
+      // ditawarkan.
+      const isSuperAdmin = await this.userRepo.isSuperAdminAsync(userPhone);
+      if (!isSuperAdmin) {
+        const ownLatest = userPhone ? await this.trxRepo.getLatestTransaction(userPhone) : null;
+        if (!ownLatest || ownLatest.id !== found.id) {
+          logger.warn({ actionType: "DRAFT_DELETE" }, "Refused a delete draft for a member: not their latest transaction");
+          return {
+            reply: "⚠️ Anggota hanya dapat membatalkan transaksi terakhir milik sendiri. Untuk transaksi lain, minta Super Admin.",
+            success: false,
+          };
+        }
       }
 
       // Populate draft with REAL database transaction data
@@ -526,10 +593,19 @@ export class AgentEngine {
     }
 
     // Only include buttons if AI explicitly returned actionable suggested buttons (e.g. confirmation)
-    const finalButtons =
+    let finalButtons =
       aiResponse.suggested_buttons && aiResponse.suggested_buttons.length > 0
         ? aiResponse.suggested_buttons
         : undefined;
+
+    // Tombol yang aksinya ditolak untuk anggota dilepas dari jawaban untuk anggota.
+    if (finalButtons?.some((button) => MEMBER_REFUSED_BUTTON_IDS.has(button.id))) {
+      const isSuperAdmin = await this.userRepo.isSuperAdminAsync(userPhone);
+      if (!isSuperAdmin) {
+        const kept = finalButtons.filter((button) => !MEMBER_REFUSED_BUTTON_IDS.has(button.id));
+        finalButtons = kept.length > 0 ? kept : undefined;
+      }
+    }
 
     return {
       reply: aiResponse.reply_text || "Halo! Ada yang bisa saya bantu terkait pencatatan kas?",
