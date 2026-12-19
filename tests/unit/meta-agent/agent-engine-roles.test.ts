@@ -74,12 +74,13 @@ function makeEngine(confirmerIsSuperAdmin: boolean, trxRepoOverrides: Record<str
   return { engine, userRepo, trxRepo };
 }
 
-function send(engine: AgentEngine, userPhone: string, messageText: string) {
-  return engine.processIncomingMessage({ userPhone, userName: "Budi Test", messageText });
+function send(engine: AgentEngine, userPhone: string, messageText: string, interactiveButtonId?: string) {
+  return engine.processIncomingMessage({ userPhone, userName: "Budi Test", messageText, interactiveButtonId });
 }
 
-// Jawaban AI untuk perintah yang khusus Super Admin (/edit, /transfer, /tambah, /budget,
-// /tagihan, /export). Draf penghapusan tidak ada di sini: diuji terpisah di bawah.
+// Jawaban AI untuk perintah yang khusus Super Admin: /edit, /transfer, /budget,
+// /tagihan, /export, dan manajemen pengguna (/tambah, /blokir, /aktifkan, /peran).
+// Draf penghapusan tidak ada di sini: diuji terpisah di bawah.
 const ADMIN_ONLY_ANSWERS: Array<[string, Record<string, any>]> = [
   ["DRAFT_EDIT", { response_type: "DRAFT_EDIT", reply_text: "ubah?", edit_draft: { transaction_id: "T026-H123", changes: { total_amount: 15000 }, summary: "ubah nominal" } }],
   ["DRAFT_TRANSFER", { response_type: "DRAFT_TRANSFER", reply_text: "mutasi?", transfer_draft: { source_pocket: "Cash", target_pocket: "Mandiri", amount: 50000 } }],
@@ -121,7 +122,7 @@ describe("AgentEngine super-admin gates", () => {
     expect(googleSheetsService.syncFromSheetToDatabase).toHaveBeenCalledTimes(1);
   });
 
-  it.each(ADMIN_ONLY_ANSWERS)("does not offer a %s draft to a member", async (_label, aiAnswer) => {
+  it.each(ADMIN_ONLY_ANSWERS)("does not offer the %s answer to a member", async (_label, aiAnswer) => {
     const { engine } = makeEngine(false);
     chatMock.mockResolvedValue(aiAnswer);
     const res = await send(engine, MEMBER_PHONE, "permintaan dummy");
@@ -204,6 +205,26 @@ describe("AgentEngine super-admin gates", () => {
     expect(createDraftMock).not.toHaveBeenCalled();
   });
 
+  it("confirms a pending draft through the pressed CONFIRM_ACTION button", async () => {
+    const { engine } = makeEngine(false);
+    const activeDraft = {
+      id: "PA-TEST-001",
+      user_phone: MEMBER_PHONE,
+      user_name: "Budi Test",
+      action_type: "CREATE_TRANSACTION",
+      payload: { total_amount: 15000 },
+      status: "PENDING",
+    };
+    getActiveDraftMock.mockResolvedValue(activeDraft);
+    executeConfirmedDraftMock.mockResolvedValue({ success: true, replyText: "tersimpan" });
+
+    const res = await send(engine, MEMBER_PHONE, "", "CONFIRM_ACTION");
+
+    expect(executeConfirmedDraftMock).toHaveBeenCalledWith(activeDraft, undefined, undefined);
+    expect(res).toEqual({ reply: "tersimpan", success: true });
+    expect(createDraftMock).not.toHaveBeenCalled();
+  });
+
   // /batal mengizinkan anggota mengurungkan transaksi terakhir miliknya sendiri. Lewat
   // AI, draf penghapusan ditawarkan kepada anggota hanya untuk transaksi itu; aturan yang
   // mengamankan tetap di ConfirmationFlow.executeConfirmedDraft.
@@ -239,7 +260,22 @@ describe("AgentEngine super-admin gates", () => {
       const res = await send(engine, MEMBER_PHONE, "batalkan transaksi terakhir");
       expect(res.success).toBe(false);
       expect(res.reply).toContain("transaksi terakhir milik sendiri");
+      expect(res.buttons).toBeUndefined();
       expect(createDraftMock).not.toHaveBeenCalled();
+    });
+
+    it("says the transaction was not found, without a draft or a role lookup", async () => {
+      const { engine, userRepo } = makeEngine(
+        false,
+        { findTransactionByIdOrShortCode: vi.fn().mockResolvedValue(null) },
+      );
+      chatMock.mockResolvedValue(deleteAnswer);
+      const res = await send(engine, MEMBER_PHONE, "hapus H404");
+      expect(res.success).toBe(false);
+      expect(res.reply).toContain("tidak ditemukan");
+      expect(res.buttons).toBeUndefined();
+      expect(createDraftMock).not.toHaveBeenCalled();
+      expect(userRepo.isSuperAdminAsync).not.toHaveBeenCalled();
     });
 
     it("lets a super admin delete any transaction without the latest-transaction lookup", async () => {
@@ -261,6 +297,24 @@ describe("AgentEngine super-admin gates", () => {
       response_type: "ANSWER_QUERY",
       reply_text: "rekap bulan ini",
       suggested_buttons,
+    });
+
+    it("sends a pressed button id to the AI as the text", async () => {
+      const { engine } = makeEngine(false);
+      chatMock.mockResolvedValue({ response_type: "ANSWER_QUERY", reply_text: "jawaban biasa", suggested_buttons: [] });
+      const res = await send(engine, MEMBER_PHONE, "teks yang tidak dipakai", "GENERATE_PDF");
+      expect(chatMock).toHaveBeenCalledTimes(1);
+      expect(chatMock.mock.calls[0][1]).toBe("GENERATE_PDF");
+      expect(res.success).toBe(true);
+      expect(res.reply).toBe("jawaban biasa");
+    });
+
+    it("refuses a PDF request that arrived as a pressed button", async () => {
+      const { engine } = makeEngine(false);
+      chatMock.mockResolvedValue(ADMIN_ONLY_ANSWERS[5][1]);
+      const res = await send(engine, MEMBER_PHONE, "rekap", "GENERATE_PDF");
+      expect(res.success).toBe(false);
+      expect(res.reply).toContain("hanya dapat dilakukan oleh Super Admin");
     });
 
     it("removes the PDF button from a member's answer", async () => {

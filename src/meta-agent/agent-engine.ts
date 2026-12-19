@@ -42,9 +42,13 @@ const SUPER_ADMIN_RESPONSE_TYPES: ReadonlySet<string> = new Set([
   "EXPORT_PDF",
 ]);
 
-// Tombol pada jawaban biasa yang mengarah ke aksi khusus Super Admin. Tombol ini
-// tidak ditawarkan kepada anggota, bukan ditolak setelah ditekan.
-const SUPER_ADMIN_BUTTON_IDS: ReadonlySet<string> = new Set(["GENERATE_PDF"]);
+// Tombol pada jawaban biasa yang aksinya ditolak untuk anggota: ekspor PDF,
+// satu-satunya yang gerbangnya ada di mesin ini. Tombol ini tidak ditawarkan
+// kepada anggota, bukan hanya ditolak setelah ditekan. Tombol lain yang menuju
+// perintah khusus Super Admin (mis. SPREADSHEET) tidak masuk daftar karena
+// penanganan tekanannya ada di luar mesin ini; menyembunyikannya di sini tidak
+// menutup jalurnya.
+const MEMBER_REFUSED_BUTTON_IDS: ReadonlySet<string> = new Set(["GENERATE_PDF"]);
 
 export class AgentEngine {
   private contextBuilder: ContextBuilder;
@@ -90,10 +94,10 @@ export class AgentEngine {
       // /sync adalah perintah Super Admin (command.handler.ts); pintasan teks bebas
       // mengikuti aturan yang sama.
       const isSuperAdmin = await this.userRepo.isSuperAdminAsync(userPhone);
-          if (!isSuperAdmin) {
-            logger.warn({ action: "sync" }, "Refused the sync shortcut for a member");
-            return {
-              reply: "⚠️ Sinkronisasi hanya dapat dilakukan oleh Super Admin.",
+      if (!isSuperAdmin) {
+        logger.warn({ action: "sync" }, "Refused the sync shortcut for a member");
+        return {
+          reply: "⚠️ Sinkronisasi hanya dapat dilakukan oleh Super Admin.",
           success: false,
         };
       }
@@ -349,10 +353,12 @@ export class AgentEngine {
       // /batal membatasi anggota pada transaksi terakhir miliknya sendiri; jalur AI
       // mengikuti aturan yang sama, supaya anggota tidak ditawari tombol yang pasti
       // ditolak. Pemeriksaan yang mengamankan ada di
-      // ConfirmationFlow.executeConfirmedDraft.
+      // ConfirmationFlow.executeConfirmedDraft. Tanpa nomor pengirim, transaksi
+      // terakhir siapa pun akan tampak sebagai milik pengirim, jadi tidak ada yang
+      // ditawarkan.
       const isSuperAdmin = await this.userRepo.isSuperAdminAsync(userPhone);
       if (!isSuperAdmin) {
-        const ownLatest = await this.trxRepo.getLatestTransaction(userPhone);
+        const ownLatest = userPhone ? await this.trxRepo.getLatestTransaction(userPhone) : null;
         if (!ownLatest || ownLatest.id !== found.id) {
           logger.warn({ actionType: "DRAFT_DELETE" }, "Refused a delete draft for a member: not their latest transaction");
           return {
@@ -592,11 +598,11 @@ export class AgentEngine {
         ? aiResponse.suggested_buttons
         : undefined;
 
-    // Tombol yang mengarah ke aksi khusus Super Admin dilepas dari jawaban untuk anggota.
-    if (finalButtons?.some((button) => SUPER_ADMIN_BUTTON_IDS.has(button.id))) {
+    // Tombol yang aksinya ditolak untuk anggota dilepas dari jawaban untuk anggota.
+    if (finalButtons?.some((button) => MEMBER_REFUSED_BUTTON_IDS.has(button.id))) {
       const isSuperAdmin = await this.userRepo.isSuperAdminAsync(userPhone);
       if (!isSuperAdmin) {
-        const kept = finalButtons.filter((button) => !SUPER_ADMIN_BUTTON_IDS.has(button.id));
+        const kept = finalButtons.filter((button) => !MEMBER_REFUSED_BUTTON_IDS.has(button.id));
         finalButtons = kept.length > 0 ? kept : undefined;
       }
     }

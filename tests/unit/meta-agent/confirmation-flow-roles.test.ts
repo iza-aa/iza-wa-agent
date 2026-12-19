@@ -36,9 +36,11 @@ const USER_ACTIONS: Array<[string, Record<string, any>]> = [
   ["CHANGE_ROLE", { action: "CHANGE_ROLE", target_phone: TARGET_PHONE, role: "super_admin", summary: "dummy" }],
 ];
 
-// Semua jenis aksi ini memakai perintah langsung yang khusus Super Admin
-// (/edit, /transfer, /budget, /tagihan, manajemen pengguna). Draf penghapusan diuji
-// terpisah: /batal mengizinkan anggota mengurungkan transaksi terakhir miliknya sendiri.
+// Empat jenis aksi pertama memakai perintah langsung yang khusus Super Admin
+// (/edit, /transfer, /budget, /tagihan, manajemen pengguna); baris terakhir adalah
+// jenis aksi yang belum dikenal, yang harus ikut ditolak supaya cabang baru nanti
+// tertutup. Draf penghapusan diuji terpisah: /batal mengizinkan anggota mengurungkan
+// transaksi terakhir miliknya sendiri.
 const ADMIN_ACTION_TYPES: Array<[string, Record<string, any>]> = [
   ["EDIT_TRANSACTION", { transaction_id: "T026-H123", changes: { total_amount: 15000 }, summary: "ubah nominal" }],
   ["TRANSFER_BALANCE", { source_pocket: "Cash", target_pocket: "Mandiri", amount: 50000, notes: "dummy" }],
@@ -127,6 +129,9 @@ describe("ConfirmationFlow super-admin action guard", () => {
     );
     expect(res.success).toBe(true);
     expect(res.replyText).toContain("Transaksi Berhasil Dihapus");
+    // Saldo kas tetap dicetak untuk Super Admin.
+    expect(res.replyText).toContain("Saldo Kas Terkini");
+    expect(mockTrxRepo.getWalletBalance).toHaveBeenCalledTimes(1);
     expect(mockTrxRepo.deleteTransaction).toHaveBeenCalledWith("T026-H123");
     expect(mockPendingRepo.confirmAction).toHaveBeenCalledWith(DRAFT_ID, SUPER_ADMIN_PHONE);
     expect(mockPendingRepo.cancelAction).not.toHaveBeenCalled();
@@ -147,11 +152,47 @@ describe("ConfirmationFlow super-admin action guard", () => {
       );
       expect(res.success).toBe(true);
       expect(res.replyText).toContain("Transaksi Berhasil Dihapus");
+      // /saldo adalah perintah Super Admin dan balasan /batal tidak membawa saldo:
+      // anggota yang mengurungkan transaksinya tidak melihat saldo kas.
+      expect(res.replyText).not.toContain("Saldo Kas Terkini");
+      expect(mockTrxRepo.getWalletBalance).not.toHaveBeenCalled();
       expect(mockTrxRepo.getLatestTransaction).toHaveBeenCalledWith(MEMBER_PHONE);
       expect(mockTrxRepo.findTransactionByIdOrShortCode).toHaveBeenCalledWith("H123");
       expect(mockTrxRepo.deleteTransaction).toHaveBeenCalledWith("H123");
       expect(mockPendingRepo.confirmAction).toHaveBeenCalledWith(DRAFT_ID, MEMBER_PHONE);
       expect(mockPendingRepo.cancelAction).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["missing", { merchant: "Toko Dummy", total_amount: 15000 }],
+      ["empty", { transaction_id: "", merchant: "Toko Dummy", total_amount: 15000 }],
+    ])("refuses a member delete draft whose transaction id is %s, and cancels the draft", async (_case, payload) => {
+      const res = await makeFlow().executeConfirmedDraft(buildDraft("DELETE_TRANSACTION", MEMBER_PHONE, payload));
+      expect(res.success).toBe(false);
+      expect(mockTrxRepo.findTransactionByIdOrShortCode).not.toHaveBeenCalled();
+      expect(mockTrxRepo.getLatestTransaction).not.toHaveBeenCalled();
+      expect(mockTrxRepo.deleteTransaction).not.toHaveBeenCalled();
+      expect(mockPendingRepo.confirmAction).not.toHaveBeenCalled();
+      expect(mockPendingRepo.cancelAction).toHaveBeenCalledWith(DRAFT_ID, MEMBER_PHONE);
+    });
+
+    it("refuses a member when neither lookup returns a transaction id", async () => {
+      // Dua baris tanpa id tidak boleh dianggap "transaksi yang sama".
+      mockTrxRepo.findTransactionByIdOrShortCode.mockResolvedValue({ merchant: "Toko Dummy" });
+      mockTrxRepo.getLatestTransaction.mockResolvedValue({ merchant: "Toko Dummy" });
+      const res = await makeFlow().executeConfirmedDraft(buildDraft("DELETE_TRANSACTION", MEMBER_PHONE, deletePayload));
+      expect(res.success).toBe(false);
+      expect(mockTrxRepo.deleteTransaction).not.toHaveBeenCalled();
+      expect(mockPendingRepo.cancelAction).toHaveBeenCalledWith(DRAFT_ID, MEMBER_PHONE);
+    });
+
+    it("refuses a member delete draft that carries no sender, without any lookup", async () => {
+      // Tanpa nomor pengirim, "transaksi terakhir" berarti transaksi terakhir siapa pun.
+      const res = await makeFlow().executeConfirmedDraft(buildDraft("DELETE_TRANSACTION", "", deletePayload));
+      expect(res.success).toBe(false);
+      expect(mockTrxRepo.getLatestTransaction).not.toHaveBeenCalled();
+      expect(mockTrxRepo.deleteTransaction).not.toHaveBeenCalled();
+      expect(mockPendingRepo.cancelAction).toHaveBeenCalledWith(DRAFT_ID, "");
     });
 
     it("refuses a member deleting a transaction that is not their latest, and cancels the draft", async () => {
@@ -201,6 +242,8 @@ describe("ConfirmationFlow super-admin action guard", () => {
     expect(mockTrxRepo.deleteTransaction).not.toHaveBeenCalled();
     expect(mockUserRepo.setUserRole).not.toHaveBeenCalled();
     expect(mockPendingRepo.confirmAction).not.toHaveBeenCalled();
+    // Draf dibiarkan menggantung sampai kedaluwarsa: pembatalan pun adalah tulisan.
+    expect(mockPendingRepo.cancelAction).not.toHaveBeenCalled();
   });
 
   it("executes an EDIT_TRANSACTION draft confirmed by a super admin", async () => {

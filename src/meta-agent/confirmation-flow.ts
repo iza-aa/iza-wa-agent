@@ -169,14 +169,17 @@ export class ConfirmationFlow {
 
     try {
       // Anggota mengonfirmasi draf transaksi, dan boleh mengurungkan transaksi terakhir
-      // miliknya sendiri (aturan yang sama dengan /batal). Semua jenis aksi lain memakai
-      // perintah langsung yang khusus Super Admin (menu Super Admin di
-      // formatHelpMessage dan gerbang di command.handler.ts): /hapus, /edit,
+      // miliknya sendiri (aturan /batal, dengan tiga perbedaan: /batal tanpa sasaran
+      // dan tanpa langkah konfirmasi, /batal seorang Super Admin menghapus transaksi
+      // terakhir siapa pun, dan balasan /batal tidak mencetak saldo kas). Semua jenis
+      // aksi lain memakai perintah langsung yang khusus Super Admin (menu Super Admin
+      // di formatHelpMessage dan gerbang di command.handler.ts): /hapus, /edit,
       // /transfer, /budget, /tagihan, dan manajemen pengguna. Jenis aksi yang belum
       // dikenal ikut ditolak, supaya cabang baru nanti tertutup bukan terbuka. Draf
       // yang ditolak dibatalkan agar tidak menggantung sampai kedaluwarsa.
+      let isSuperAdmin = false;
       if (actionType !== "CREATE_TRANSACTION") {
-        const isSuperAdmin = await this.userRepo.isSuperAdminAsync(userPhone);
+        isSuperAdmin = await this.userRepo.isSuperAdminAsync(userPhone);
         if (!isSuperAdmin) {
           const ownLatest =
             actionType === "DELETE_TRANSACTION" && (await this.isOwnLatestTransaction(draftRecord, userPhone));
@@ -207,11 +210,15 @@ export class ConfirmationFlow {
         }
 
         await this.pendingRepo.confirmAction(draftRecord.id, userPhone);
-        const wallet = await this.trxRepo.getWalletBalance();
+
+        // Saldo kas hanya untuk Super Admin, seperti pada CREATE di bawah dan
+        // perintah /saldo; balasan /batal untuk anggota tidak membawanya.
+        const wallet = isSuperAdmin ? await this.trxRepo.getWalletBalance() : null;
+        const balanceLine = wallet ? `\n\n💵 *Saldo Kas Terkini:* *${formatRupiah(wallet.balance)}*` : "";
 
         return {
           success: true,
-          replyText: `🗑️ *Transaksi Berhasil Dihapus!*\n\n• ID: \`${targetId}\`\n• Keterangan: ${delDraft.merchant || deleted?.merchant || "-"}\n• Nominal: ${formatRupiah(delDraft.total_amount || deleted?.total_amount || 0)}\n\n💵 *Saldo Kas Terkini:* *${formatRupiah(wallet.balance)}*`,
+          replyText: `🗑️ *Transaksi Berhasil Dihapus!*\n\n• ID: \`${targetId}\`\n• Keterangan: ${delDraft.merchant || deleted?.merchant || "-"}\n• Nominal: ${formatRupiah(delDraft.total_amount || deleted?.total_amount || 0)}${balanceLine}`,
         };
       }
 
@@ -476,7 +483,8 @@ export class ConfirmationFlow {
 
       await this.pendingRepo.confirmAction(draftRecord.id, userPhone);
 
-      const isSuperAdmin = await this.userRepo.isSuperAdminAsync(userPhone);
+      // Draf CREATE tidak melewati pemeriksaan peran di atas, jadi perannya dibaca di sini.
+      isSuperAdmin = await this.userRepo.isSuperAdminAsync(userPhone);
       const wallet = await this.trxRepo.getWalletBalance();
 
       let reply = `🎉 *Catatan Berhasil Disimpan!*\n\n`;
@@ -516,13 +524,18 @@ export class ConfirmationFlow {
   // terakhir yang tercatat atas namanya. ID di draf bisa berupa kode pendek, jadi
   // diselesaikan dulu dengan cara yang sama seperti deleteTransaction.
   private async isOwnLatestTransaction(draftRecord: PendingActionRecord, userPhone: string): Promise<boolean> {
+    // Tanpa nomor pengirim, getLatestTransaction mengembalikan transaksi terakhir
+    // siapa pun; anggap bukan milik pengirim, supaya pemeriksaan ini tetap menutup
+    // rapat. ID yang cocok pun harus benar-benar string dari database, bukan dua
+    // nilai yang sama-sama hilang.
+    if (!userPhone) return false;
     const targetId = (draftRecord.payload as DeleteDraft | undefined)?.transaction_id;
     if (!targetId) return false;
     const [target, latest] = await Promise.all([
       this.trxRepo.findTransactionByIdOrShortCode(String(targetId)),
       this.trxRepo.getLatestTransaction(userPhone),
     ]);
-    return !!target && !!latest && target.id === latest.id;
+    return typeof target?.id === "string" && typeof latest?.id === "string" && target.id === latest.id;
   }
 
   /**
