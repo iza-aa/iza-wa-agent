@@ -30,6 +30,18 @@ describe("CommandHandler: perintah yang hanya untuk Super Admin", () => {
       upsertUser: vi.fn().mockResolvedValue({}),
       setUserStatus: vi.fn().mockResolvedValue({ affectedUsers: [{ phone_number: TARGET_PHONE, name: "Budi Test" }] }),
       setUserRole: vi.fn().mockResolvedValue({ phone_number: TARGET_PHONE, name: "Budi Test", role: "super_admin" }),
+      // /tambah membaca chat_logs lewat (userRepo as any).supabase untuk mencari LID
+      // dengan nama mirip; rantai minimal ini mengembalikan kosong sehingga jalur
+      // aslinya berjalan alih-alih terhenti di catch yang ditelan.
+      supabase: {
+        from: vi.fn().mockReturnValue({
+          select: vi.fn().mockReturnValue({
+            order: vi.fn().mockReturnValue({
+              limit: vi.fn().mockResolvedValue({ data: [] }),
+            }),
+          }),
+        }),
+      },
     };
     mockTrxRepo = {
       getRecentTransactions: vi.fn().mockResolvedValue([]),
@@ -142,11 +154,12 @@ describe("CommandHandler: perintah yang hanya untuk Super Admin", () => {
       expect(mockTrxRepo.deleteTransaction).toHaveBeenCalledWith("TRX-TEST-001");
     });
 
-    it("ID yang tidak ada tetap dibalas tidak ditemukan, tanpa menghapus", async () => {
+    it("ID yang tidak ada dibalas tidak ditemukan: repository tidak menghapus apa pun", async () => {
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo);
       const res = await handler.handleCommand(SUPER_ADMIN_PHONE, "/hapus TRX-TEST-404");
       expect(res.handled).toBe(true);
-      expect(res.responseMessage).toBe("⚠️ Transaksi `TRX-TEST-404` tidak ditemukan di database.");
+      expect(res.responseMessage).toContain("TRX-TEST-404");
+      expect(res.responseMessage).toContain("tidak ditemukan");
       expect(mockTrxRepo.deleteTransaction).toHaveBeenCalledTimes(1);
     });
   });

@@ -168,6 +168,23 @@ export class ConfirmationFlow {
     const userName = draftRecord.user_name || "User";
 
     try {
+      // Anggota hanya mengonfirmasi draf transaksi. Semua jenis aksi lain memakai
+      // perintah langsung yang khusus Super Admin (menu Super Admin di
+      // formatHelpMessage dan gerbang di command.handler.ts): /hapus, /edit,
+      // /transfer, /budget, /tagihan, dan manajemen pengguna. Jenis aksi yang belum
+      // dikenal ikut ditolak, supaya cabang baru nanti tertutup bukan terbuka. Draf
+      // yang ditolak dibatalkan agar tidak menggantung sampai kedaluwarsa.
+      if (actionType !== "CREATE_TRANSACTION") {
+        const isSuperAdmin = await this.userRepo.isSuperAdminAsync(userPhone);
+        if (!isSuperAdmin) {
+          await this.pendingRepo.cancelAction(draftRecord.id, userPhone);
+          return {
+            success: false,
+            replyText: "⚠️ Aksi ini hanya dapat dikonfirmasi oleh Super Admin. Draf telah dibatalkan.",
+          };
+        }
+      }
+
       // 1. DELETE ACTION
       if (actionType === "DELETE_TRANSACTION") {
         const delDraft = draftRecord.payload as DeleteDraft;
@@ -304,16 +321,6 @@ export class ConfirmationFlow {
 
       // 4. USER MANAGEMENT ACTION
       if (actionType === "MANAGE_USER") {
-        // Jalur perintah langsung sudah digerbangi di command.handler.ts; aksi yang
-        // lewat draf AI harus dicek di sini, saat drafnya dikonfirmasi.
-        const isSuperAdmin = await this.userRepo.isSuperAdminAsync(userPhone);
-        if (!isSuperAdmin) {
-          return {
-            success: false,
-            replyText: "⚠️ Aksi manajemen pengguna hanya dapat dikonfirmasi oleh Super Admin.",
-          };
-        }
-
         const uDraft = draftRecord.payload as UserActionDraft;
         const targetPhone = uDraft.target_phone.replace(/[^0-9]/g, "");
 

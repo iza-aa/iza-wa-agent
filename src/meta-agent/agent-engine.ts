@@ -27,6 +27,20 @@ export interface AgentProcessResult {
   pdfFileName?: string;
 }
 
+// Jawaban AI untuk perintah yang khusus Super Admin: satu lawan satu dengan draf
+// yang ditolak di ConfirmationFlow.executeConfirmedDraft, ditambah ekspor PDF.
+// /export pdf, /hapus, /edit, /transfer, /budget, /tagihan ada di menu Super Admin
+// (formatHelpMessage) dan di belakang gerbang command.handler.ts.
+const SUPER_ADMIN_RESPONSE_TYPES: ReadonlySet<string> = new Set([
+  "DRAFT_DELETE",
+  "DRAFT_EDIT",
+  "DRAFT_TRANSFER",
+  "DRAFT_USER_ACTION",
+  "DRAFT_BUDGET_ACTION",
+  "DRAFT_BILL_ACTION",
+  "EXPORT_PDF",
+]);
+
 export class AgentEngine {
   private contextBuilder: ContextBuilder;
   private confirmationFlow: ConfirmationFlow;
@@ -68,6 +82,16 @@ export class AgentEngine {
       effectiveText.toLowerCase() === "sync" ||
       effectiveText.toLowerCase() === "sinkronkan data"
     ) {
+      // /sync adalah perintah Super Admin (command.handler.ts); pintasan teks bebas
+      // mengikuti aturan yang sama.
+      const isSuperAdmin = await this.userRepo.isSuperAdminAsync(userPhone);
+      if (!isSuperAdmin) {
+        return {
+          reply: "⚠️ Sinkronisasi hanya dapat dilakukan oleh Super Admin.",
+          success: false,
+        };
+      }
+
       try {
         logger.info({ userPhone }, "Triggering Google Sheets -> Supabase sync");
         await googleSheetsService.syncFromSheetToDatabase(this.trxRepo);
@@ -266,6 +290,20 @@ export class AgentEngine {
     const systemPrompt = buildSystemPrompt(knowledgeText, dataContext);
 
     const aiResponse = await agyConnector.chat(systemPrompt, effectiveText, userPhone);
+
+    // Anggota ditolak di sini, sebelum tombol konfirmasi ditawarkan untuk aksi yang
+    // tidak boleh ia jalankan. Pemeriksaan yang mengamankan ada di
+    // ConfirmationFlow.executeConfirmedDraft; ini supaya anggota tidak diberi
+    // tombol yang pasti ditolak.
+    if (SUPER_ADMIN_RESPONSE_TYPES.has(aiResponse.response_type)) {
+      const isSuperAdmin = await this.userRepo.isSuperAdminAsync(userPhone);
+      if (!isSuperAdmin) {
+        return {
+          reply: "⚠️ Aksi itu hanya dapat dilakukan oleh Super Admin.",
+          success: false,
+        };
+      }
+    }
 
     // Case 3A: Propose creating a new transaction
     if (
