@@ -29,7 +29,7 @@ describe("Phase 2 Features Tests", () => {
         "Berapa sisa uang kas kita sekarang?",
         mockTrxRepo,
         true,
-        "6281346367235"
+        "6284613330000"
       );
 
       expect(res.isQuery).toBe(true);
@@ -50,7 +50,7 @@ describe("Phase 2 Features Tests", () => {
         "Berapa sisa uang kas kita sekarang?",
         mockTrxRepo,
         false,
-        "6289999999"
+        "6285320000"
       );
 
       expect(res.isQuery).toBe(true);
@@ -85,7 +85,7 @@ describe("Phase 2 Features Tests", () => {
         "Berapa kali beli bensin bulan ini?",
         mockTrxRepo,
         true,
-        "6281346367235"
+        "6284613330000"
       );
 
       expect(res.isQuery).toBe(true);
@@ -105,7 +105,7 @@ describe("Phase 2 Features Tests", () => {
         "Beli kopi 25rb cash",
         mockTrxRepo,
         true,
-        "6281346367235"
+        "6284613330000"
       );
 
       expect(res.isQuery).toBe(false);

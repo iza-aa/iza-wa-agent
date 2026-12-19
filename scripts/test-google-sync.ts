@@ -20,7 +20,7 @@ async function main() {
       discount: 0,
       total_amount: 50000,
       payment_method: "QRIS",
-      gdrive_web_view_link: "https://ikqlyniyyfdtlyfdkmmv.supabase.co/storage/v1/object/public/receipts/test.webp",
+      gdrive_web_view_link: "https://example.com/dummy-receipt-test.jpg",
       status: "test_verified",
     },
     [

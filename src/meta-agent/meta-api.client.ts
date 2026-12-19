@@ -7,12 +7,20 @@ export interface InteractiveButton {
 }
 
 export class MetaApiClient {
-  private get token(): string {
-    return config.META_ACCESS_TOKEN || "";
-  }
+  private readonly token: string;
+  private readonly phoneId: string;
+  private readonly verifyToken: string;
 
-  private get phoneId(): string {
-    return config.META_PHONE_NUMBER_ID || "1293341430536275";
+  // The values come from the environment unless the caller (a test, for
+  // instance) supplies them.
+  constructor(
+    token = config.META_ACCESS_TOKEN || "",
+    phoneId = config.META_PHONE_NUMBER_ID,
+    verifyToken = config.META_VERIFY_TOKEN,
+  ) {
+    this.token = token;
+    this.phoneId = phoneId;
+    this.verifyToken = verifyToken;
   }
 
   /**
@@ -23,14 +31,20 @@ export class MetaApiClient {
     const token = query.get("hub.verify_token");
     const challenge = query.get("hub.challenge");
 
-    const expectedToken = config.META_VERIFY_TOKEN || "iza_wa_bot_secret_2026";
+    const expectedToken = this.verifyToken;
+
+    // Without a configured token nothing can be verified, so nothing is.
+    if (!expectedToken) {
+      logger.error("META_VERIFY_TOKEN is not configured: rejecting the webhook verification");
+      return null;
+    }
 
     if (mode === "subscribe" && token === expectedToken && challenge) {
       logger.info("Meta Webhook verified successfully with challenge");
       return challenge;
     }
 
-    logger.warn({ mode, token, expectedToken }, "Meta Webhook verification failed");
+    logger.warn({ mode }, "Meta Webhook verification failed");
     return null;
   }
 

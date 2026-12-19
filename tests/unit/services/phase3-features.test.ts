@@ -44,7 +44,7 @@ describe("Phase 3 Features Tests", () => {
         transactions: [
           {
             id: "T026-H001",
-            user_phone: "6281346367235",
+            user_phone: "6284613330000",
             user_name: "Ayah",
             date: "2026-08-10",
             merchant: "Mitra10",
@@ -58,7 +58,7 @@ describe("Phase 3 Features Tests", () => {
           },
           {
             id: "T026-H002",
-            user_phone: "6281346367235",
+            user_phone: "6284613330000",
             user_name: "Ayah",
             date: "2026-08-14",
             merchant: "Kafe Mammi",
@@ -124,7 +124,7 @@ describe("Phase 3 Features Tests", () => {
       const mockTrxRepo: any = {};
       const mockUserRepo: any = {
         listActiveUsers: vi.fn().mockResolvedValue([
-          { phone_number: "6281346367235", role: "super_admin", status: "active" },
+          { phone_number: "6284613330000", role: "super_admin", status: "active" },
         ]),
       };
 
@@ -157,7 +157,7 @@ describe("Phase 3 Features Tests", () => {
       const mockTrxRepo: any = {};
       const mockUserRepo: any = {
         listActiveUsers: vi.fn().mockResolvedValue([
-          { phone_number: "6281346367235", role: "super_admin", status: "active" },
+          { phone_number: "6284613330000", role: "super_admin", status: "active" },
         ]),
       };
       const mockSocket: any = { sendMessage: vi.fn() };
@@ -191,13 +191,13 @@ describe("Phase 3 Features Tests", () => {
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo, budgetRepo, billRepo);
 
       // 1. Set budget
-      const setRes = await handler.handleCommand("6281346367235", "/budget Operasional 4000000");
+      const setRes = await handler.handleCommand("6284613330000", "/budget Operasional 4000000");
       expect(setRes.handled).toBe(true);
       expect(setRes.responseMessage).toContain("Batas Anggaran Berhasil Disetel");
       expect(setRes.responseMessage).toContain("4.000.000");
 
       // 2. Check budget list
-      const checkRes = await handler.handleCommand("6281346367235", "/budget");
+      const checkRes = await handler.handleCommand("6284613330000", "/budget");
       expect(checkRes.handled).toBe(true);
       expect(checkRes.responseMessage).toContain("STATUS BATAS ANGGARAN");
       expect(checkRes.responseMessage).toContain("Operasional");
@@ -220,19 +220,19 @@ describe("Phase 3 Features Tests", () => {
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo, budgetRepo, billRepo);
 
       // 1. Add bill
-      const addRes = await handler.handleCommand("6281346367235", "/tagihan tambah Listrik Toko 750000 tgl 20");
+      const addRes = await handler.handleCommand("6284613330000", "/tagihan tambah Listrik Toko 750000 tgl 20");
       expect(addRes.handled).toBe(true);
       expect(addRes.responseMessage).toContain("Tagihan Rutin Berhasil Didaftarkan");
       expect(addRes.responseMessage).toContain("Listrik Toko");
 
       // 2. List bills
-      const listRes = await handler.handleCommand("6281346367235", "/tagihan");
+      const listRes = await handler.handleCommand("6284613330000", "/tagihan");
       expect(listRes.handled).toBe(true);
       expect(listRes.responseMessage).toContain("DAFTAR TAGIHAN RUTIN");
       expect(listRes.responseMessage).toContain("Listrik Toko");
 
       // 3. Mark paid
-      const payRes = await handler.handleCommand("6281346367235", "/tagihan bayar Listrik Toko");
+      const payRes = await handler.handleCommand("6284613330000", "/tagihan bayar Listrik Toko");
       expect(payRes.handled).toBe(true);
       expect(payRes.responseMessage).toContain("Telah Ditandai LUNAS");
     });

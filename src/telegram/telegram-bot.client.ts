@@ -296,7 +296,7 @@ export class TelegramAssistantBot {
         await ctx.reply(
           `🎟️ *CARA MEMBUAT UNDANGAN STAF/ADMIN:*\n\n` +
           `Ketik: \`/invite [NomorHP] [Nama]\`\n` +
-          `Contoh: \`/invite 0811422404 Ayah\`\n` +
+          `Contoh: \`/invite 081234567890 Ayah\`\n` +
           `Contoh: \`/invite 08123456789 Budi Kasir\`\n\n` +
           `_Sistem akan menghasilkan link khusus yang hanya bisa dipakai 1x oleh orang tersebut._`,
           { parse_mode: "Markdown" }

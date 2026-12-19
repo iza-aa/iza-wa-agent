@@ -17,11 +17,11 @@ describe("WhatsApp Bot Handlers", () => {
 
   beforeEach(() => {
     mockUserRepo = {
-      isSuperAdmin: vi.fn().mockImplementation((p: string) => p === "6281346367235"),
-      isSuperAdminAsync: vi.fn().mockImplementation(async (p: string) => p === "6281346367235"),
-      getUser: vi.fn().mockResolvedValue({ phone_number: "6281346367235", name: "Ayah", role: "super_admin", status: "active" }),
+      isSuperAdmin: vi.fn().mockImplementation((p: string) => p === "6284613330000"),
+      isSuperAdminAsync: vi.fn().mockImplementation(async (p: string) => p === "6284613330000"),
+      getUser: vi.fn().mockResolvedValue({ phone_number: "6284613330000", name: "Ayah", role: "super_admin", status: "active" }),
       listActiveUsers: vi.fn().mockResolvedValue([
-        { phone_number: "6281346367235", name: "Ayah", role: "super_admin", status: "active" },
+        { phone_number: "6284613330000", name: "Ayah", role: "super_admin", status: "active" },
       ]),
       upsertUser: vi.fn().mockResolvedValue({}),
       setUserStatus: vi.fn().mockResolvedValue(true),
@@ -36,31 +36,31 @@ describe("WhatsApp Bot Handlers", () => {
   describe("CommandHandler", () => {
     it("should handle /help command", async () => {
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo);
-      const res = await handler.handleCommand("6281346367235", "/help");
+      const res = await handler.handleCommand("6284613330000", "/help");
       expect(res.handled).toBe(true);
       expect(res.responseMessage).toContain("PANDUAN PENGGUNAAN BOT KEUANGAN");
     });
 
     it("should provide spreadsheet and drive links with /link for Super Admin only", async () => {
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo);
-      const res = await handler.handleCommand("6281346367235", "/link");
+      const res = await handler.handleCommand("6284613330000", "/link");
       expect(res.handled).toBe(true);
       expect(res.responseMessage).toContain("Google Sheets");
       expect(res.responseMessage).toContain("Google Drive");
 
       // Block regular member
-      const memberRes = await handler.handleCommand("6281299998888", "/link");
+      const memberRes = await handler.handleCommand("6282653440000", "/link");
       expect(memberRes.handled).toBe(true);
       expect(memberRes.responseMessage).toContain("hanya dapat diakses oleh Super Admin");
     });
 
     it("should allow Super Admin to add a new user with /tambah and formatted phone", async () => {
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo);
-      const res = await handler.handleCommand("6281346367235", "/tambah +62 811-422-404 Ayah super_admin");
+      const res = await handler.handleCommand("6284613330000", "/tambah +62 835-100-000 Ayah super_admin");
       expect(res.handled).toBe(true);
       expect(res.responseMessage).toContain("berhasil didaftarkan & diaktifkan sebagai *Super Admin*");
       expect(mockUserRepo.upsertUser).toHaveBeenCalledWith({
-        phone_number: "62811422404",
+        phone_number: "62835100000",
         name: "Ayah",
         role: "super_admin",
         status: "active",
@@ -69,7 +69,7 @@ describe("WhatsApp Bot Handlers", () => {
 
     it("should allow Super Admin to list users with /pengguna or /anggota", async () => {
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo);
-      const res = await handler.handleCommand("6281346367235", "/pengguna");
+      const res = await handler.handleCommand("6284613330000", "/pengguna");
       expect(res.handled).toBe(true);
       expect(res.responseMessage).toContain("DAFTAR PENGGUNA TERDAFTAR");
     });
@@ -83,13 +83,13 @@ describe("WhatsApp Bot Handlers", () => {
           category: "Belanja Bulanan",
           total_amount: 50000,
           user_name: "Ayah",
-          user_phone: "6281346367235",
+          user_phone: "6284613330000",
           payment_method: "Cash",
         },
         items: [{ item_name: "Susu", qty: 2, price: 25000 }],
       });
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo);
-      const res = await handler.handleCommand("6281346367235", "/detail TRX-TEST-001");
+      const res = await handler.handleCommand("6284613330000", "/detail TRX-TEST-001");
       expect(res.handled).toBe(true);
       expect(res.responseMessage).toContain("DETAIL PENGELUARAN");
       expect(res.responseMessage).toContain("Alfamart");
@@ -108,7 +108,7 @@ describe("WhatsApp Bot Handlers", () => {
       });
 
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo);
-      const res = await handler.handleCommand("6281346367235", "/saldo");
+      const res = await handler.handleCommand("6284613330000", "/saldo");
       expect(res.handled).toBe(true);
       expect(res.responseMessage).toContain("STATUS DOMPET & SALDO KAS");
       expect(res.responseMessage).toContain("SISA SALDO KAS SAAT INI");
@@ -123,7 +123,7 @@ describe("WhatsApp Bot Handlers", () => {
         category: "Pemasukan: Gaji",
         total_amount: 5000000,
         user_name: "Ayah",
-        user_phone: "6281346367235",
+        user_phone: "6284613330000",
         status: "income",
       });
       mockTrxRepo.getWalletBalance = vi.fn().mockResolvedValue({
@@ -137,7 +137,7 @@ describe("WhatsApp Bot Handlers", () => {
       });
 
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo);
-      const res = await handler.handleCommand("6281346367235", "/pemasukan 5000000 Gaji Bulanan Mandiri");
+      const res = await handler.handleCommand("6284613330000", "/pemasukan 5000000 Gaji Bulanan Mandiri");
       expect(res.handled).toBe(true);
       expect(res.responseMessage).toContain("Pemasukan Berhasil Dicatat");
       expect(res.responseMessage).toContain("Gaji Bulanan");
@@ -160,7 +160,7 @@ describe("WhatsApp Bot Handlers", () => {
       });
 
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo);
-      const res = await handler.handleCommand("6281346367235", "/batal");
+      const res = await handler.handleCommand("6284613330000", "/batal");
       expect(res.handled).toBe(true);
       expect(res.responseMessage).toContain("TRANSAKSI BERHASIL DIHAPUS / DIBATALKAN");
       expect(res.responseMessage).toContain("TRX-TEST-999");
@@ -180,7 +180,7 @@ describe("WhatsApp Bot Handlers", () => {
       });
 
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo);
-      const res = await handler.handleCommand("6281346367235", "/laporan 2026-08");
+      const res = await handler.handleCommand("6284613330000", "/laporan 2026-08");
       expect(res.handled).toBe(true);
       expect(res.responseMessage).toContain("LAPORAN ARUS KAS DOMPET");
       expect(res.responseMessage).toContain("Makanan & Minuman");
@@ -200,7 +200,7 @@ describe("WhatsApp Bot Handlers", () => {
       ]);
 
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo);
-      const res = await handler.handleCommand("6281346367235", "/rekap 5");
+      const res = await handler.handleCommand("6284613330000", "/rekap 5");
       expect(res.handled).toBe(true);
       expect(res.responseMessage).toContain("REKAP 1 TRANSAKSI TERAKHIR");
       expect(res.responseMessage).toContain("TRX-20260820-001");
@@ -209,7 +209,7 @@ describe("WhatsApp Bot Handlers", () => {
 
     it("should block non-admin from executing /laporan", async () => {
       const handler = new CommandHandler(mockUserRepo, mockTrxRepo);
-      const res = await handler.handleCommand("6281111111111", "/laporan");
+      const res = await handler.handleCommand("6281846430000", "/laporan");
       expect(res.handled).toBe(true);
       expect(res.responseMessage).toContain("hanya dapat dijalankan oleh Super Admin");
     });

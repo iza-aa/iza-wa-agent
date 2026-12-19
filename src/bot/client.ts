@@ -73,7 +73,7 @@ export function createWhatsAppBot(): { start: () => Promise<void> } {
         qrcode.generate(qr, { small: true });
         console.log("\n=======================================================");
         console.log("📲 SILAKAN SCAN QR CODE DI ATAS DENGAN WHATSAPP ANDA");
-        console.log("Nomor Bot: 0881082854818");
+        console.log("Nomor Bot: (akun WhatsApp yang tersambung)");
         console.log("=======================================================\n");
       }
 

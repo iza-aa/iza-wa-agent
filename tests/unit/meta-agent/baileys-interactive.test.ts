@@ -26,10 +26,10 @@ describe("Baileys Interactive Client Test Suite (NativeFlow Buttons & Lists)", (
   });
 
   it("should send text message successfully via Baileys socket", async () => {
-    const result = await client.sendTextMessage("087864550486", "Halo dari Executive Baileys!");
+    const result = await client.sendTextMessage("081427530000", "Halo dari Executive Baileys!");
     expect(result).toBe(true);
     expect(mockSocket.sendMessage).toHaveBeenCalledWith(
-      "6287864550486@s.whatsapp.net",
+      "6281427530000@s.whatsapp.net",
       { text: "Halo dari Executive Baileys!" }
     );
   });
@@ -41,7 +41,7 @@ describe("Baileys Interactive Client Test Suite (NativeFlow Buttons & Lists)", (
     ];
 
     const result = await client.sendInteractiveButtons(
-      "6287864550486",
+      "6281427530000",
       "Apakah data transaksi ini sudah benar?",
       buttons,
       "Konfirmasi Transaksi"
@@ -51,7 +51,7 @@ describe("Baileys Interactive Client Test Suite (NativeFlow Buttons & Lists)", (
     // Either relayMessage or sendMessage was called with native flow structure
     const call = mockSocket.relayMessage.mock.calls[0] || mockSocket.sendMessage.mock.calls[0];
     expect(call).toBeDefined();
-    expect(call[0]).toBe("6287864550486@s.whatsapp.net");
+    expect(call[0]).toBe("6281427530000@s.whatsapp.net");
   });
 
   it("should send interactive List dropdown menu via NativeFlow single_select", async () => {
@@ -66,7 +66,7 @@ describe("Baileys Interactive Client Test Suite (NativeFlow Buttons & Lists)", (
     ];
 
     const result = await client.sendInteractiveList(
-      "6287864550486",
+      "6281427530000",
       "Menu Utama",
       "Silakan pilih aksi:",
       "📋 Buka Menu",
@@ -76,24 +76,24 @@ describe("Baileys Interactive Client Test Suite (NativeFlow Buttons & Lists)", (
     expect(result).toBe(true);
     const call = mockSocket.relayMessage.mock.calls[0] || mockSocket.sendMessage.mock.calls[0];
     expect(call).toBeDefined();
-    expect(call[0]).toBe("6287864550486@s.whatsapp.net");
+    expect(call[0]).toBe("6281427530000@s.whatsapp.net");
   });
 
   it("should send typing presence indicator", async () => {
-    const result = await client.sendPresence("087864550486", "composing");
+    const result = await client.sendPresence("081427530000", "composing");
     expect(result).toBe(true);
     expect(mockSocket.sendPresenceUpdate).toHaveBeenCalledWith(
       "composing",
-      "6287864550486@s.whatsapp.net"
+      "6281427530000@s.whatsapp.net"
     );
   });
 
   it("should mark message as read (blue tick)", async () => {
-    const result = await client.markAsRead("087864550486", "MSG_12345");
+    const result = await client.markAsRead("081427530000", "MSG_12345");
     expect(result).toBe(true);
     expect(mockSocket.readMessages).toHaveBeenCalledWith([
       {
-        remoteJid: "6287864550486@s.whatsapp.net",
+        remoteJid: "6281427530000@s.whatsapp.net",
         id: "MSG_12345",
         fromMe: false,
       },
@@ -104,10 +104,10 @@ describe("Baileys Interactive Client Test Suite (NativeFlow Buttons & Lists)", (
     setExecutiveSocket(null);
     setExecutiveStatus("close");
 
-    const textResult = await client.sendTextMessage("087864550486", "Test offline");
+    const textResult = await client.sendTextMessage("081427530000", "Test offline");
     expect(textResult).toBe(false);
 
-    const buttonResult = await client.sendInteractiveButtons("087864550486", "Test offline", [
+    const buttonResult = await client.sendInteractiveButtons("081427530000", "Test offline", [
       { id: "1", title: "One" },
     ]);
     expect(buttonResult).toBe(false);

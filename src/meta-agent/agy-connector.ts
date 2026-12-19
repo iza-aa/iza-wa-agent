@@ -1,9 +1,9 @@
 import { execFile, exec } from "child_process";
 import { promisify } from "util";
 import fs from "fs";
-import path from "path";
 import { geminiKeyManager } from "../ai/gemini-client.js";
 import { AgentDecisionResponse } from "./agent-persona.js";
+import { getHomeDir, homeBinaryCandidates } from "../utils/home-dir.js";
 import { logger } from "../utils/logger.js";
 
 const execFileAsync = promisify(execFile);
@@ -25,15 +25,11 @@ export class AgyConnector {
       return defaultPath;
     }
 
-    const homeDir = process.env.HOME || "/home/heizaaa";
     const candidatePaths = [
       defaultPath,
       "/usr/local/bin/agy",
       "/usr/bin/agy",
-      path.join(homeDir, ".local", "bin", "agy"),
-      path.join(homeDir, ".gemini", "antigravity", "bin", "agy"),
-      path.join(homeDir, ".cargo", "bin", "agy"),
-      path.join(homeDir, ".npm-global", "bin", "agy"),
+      ...homeBinaryCandidates(getHomeDir(), "agy"),
     ];
 
     for (const p of candidatePaths) {
@@ -188,7 +184,7 @@ export class AgyConnector {
     try {
       logger.info({ cli: this.agyCliPath, userPhone, targetModel, isDeepAudit }, "Invoking agy CLI for AI reasoning...");
 
-      const homeDir = process.env.HOME || "/home/heizaaa";
+      const homeDir = getHomeDir();
       const extendedPath = `${process.env.PATH || ""}:/usr/local/bin:/usr/bin:/bin:${homeDir}/.local/bin:${homeDir}/.gemini/antigravity/bin:${homeDir}/.cargo/bin:${homeDir}/.npm-global/bin`;
 
       // Pass target model if configured, with fast failover timeout

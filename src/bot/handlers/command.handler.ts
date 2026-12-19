@@ -1140,7 +1140,7 @@ export class CommandHandler {
       if (!target || target.length < 2) {
         return {
           handled: true,
-          responseMessage: "❌ Format salah. Gunakan: `/aktifkan <nomor_hp_atau_nama>`\nContoh:\n• `/aktifkan 083801408811`\n• `/aktifkan alfi`",
+          responseMessage: "❌ Format salah. Gunakan: `/aktifkan <nomor_hp_atau_nama>`\nContoh:\n• `/aktifkan 081234567890`\n• `/aktifkan alfi`",
         };
       }
 
@@ -1159,7 +1159,7 @@ export class CommandHandler {
       if (!target || target.length < 2) {
         return {
           handled: true,
-          responseMessage: "❌ Format salah. Gunakan: `/blokir <nomor_hp_atau_nama>`\nContoh:\n• `/blokir 083801408811`\n• `/blokir alfi`\n• `/blokir ikhwan`",
+          responseMessage: "❌ Format salah. Gunakan: `/blokir <nomor_hp_atau_nama>`\nContoh:\n• `/blokir 081234567890`\n• `/blokir alfi`\n• `/blokir ikhwan`",
         };
       }
 
@@ -1196,7 +1196,7 @@ export class CommandHandler {
       if (!targetPhone || targetPhone.length < 8 || !mappedRole) {
         return {
           handled: true,
-          responseMessage: "❌ Format salah. Gunakan: `/peran <nomor_hp> <super_admin|anggota>`\n\nContoh:\n• `/peran 0811422404 super_admin`\n• `/peran 0811422404 anggota`",
+          responseMessage: "❌ Format salah. Gunakan: `/peran <nomor_hp> <super_admin|anggota>`\n\nContoh:\n• `/peran 081234567890 super_admin`\n• `/peran 081234567890 anggota`",
         };
       }
 

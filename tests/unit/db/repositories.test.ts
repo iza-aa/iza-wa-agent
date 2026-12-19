@@ -20,9 +20,9 @@ describe("Database Repositories", () => {
 
   describe("UserRepository", () => {
     it("should identify super admin correctly based on configured phone", async () => {
-      const userRepo = new UserRepository(mockSupabase, "6281346367235");
-      expect(userRepo.isSuperAdmin("6281346367235")).toBe(true);
-      expect(userRepo.isSuperAdmin("6289999999999")).toBe(false);
+      const userRepo = new UserRepository(mockSupabase, "6284613330000");
+      expect(userRepo.isSuperAdmin("6284613330000")).toBe(true);
+      expect(userRepo.isSuperAdmin("6283022020000")).toBe(false);
     });
 
     it("should return true when user is active in database", async () => {
@@ -30,15 +30,15 @@ describe("Database Repositories", () => {
         select: vi.fn().mockReturnValue({
           eq: vi.fn().mockReturnValue({
             maybeSingle: vi.fn().mockResolvedValue({
-              data: { phone_number: "62812345678", role: "member", status: "active" },
+              data: { phone_number: "62834190000", role: "member", status: "active" },
               error: null,
             }),
           }),
         }),
       });
 
-      const userRepo = new UserRepository(mockSupabase, "6281346367235");
-      const isAllowed = await userRepo.isWhitelisted("62812345678");
+      const userRepo = new UserRepository(mockSupabase, "6284613330000");
+      const isAllowed = await userRepo.isWhitelisted("62834190000");
       expect(isAllowed).toBe(true);
     });
   });

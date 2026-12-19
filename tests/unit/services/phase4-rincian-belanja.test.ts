@@ -26,7 +26,7 @@ describe("Phase 4: Detailing Pengeluaran & Rincian Belanja", () => {
   it("should format transaction detail grouped by departments", () => {
     const mockTrx: TransactionRecord = {
       id: "T026-H070",
-      user_phone: "6281346367235",
+      user_phone: "6284613330000",
       user_name: "Ayah",
       date: "2026-08-01",
       merchant: "Belanja Harian Kafe",
@@ -60,7 +60,7 @@ describe("Phase 4: Detailing Pengeluaran & Rincian Belanja", () => {
   it("should format breakdown success message correctly", () => {
     const mockTrx: TransactionRecord = {
       id: "T026-H070",
-      user_phone: "6281346367235",
+      user_phone: "6284613330000",
       user_name: "Ayah",
       date: "2026-08-01",
       merchant: "Belanja Harian Kafe",
