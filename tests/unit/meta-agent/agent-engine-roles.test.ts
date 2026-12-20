@@ -33,8 +33,12 @@ vi.mock("../../../src/ai/parsers/audio.parser.js", () => ({ parseAudioVoiceNote:
 vi.mock("../../../src/meta-agent/knowledge-loader.js", () => ({
   knowledgeLoader: { loadAllKnowledge: vi.fn().mockResolvedValue("dummy knowledge") },
 }));
+// Mock kelas di sini memakai function biasa, bukan arrow: kelasnya di-`new`-kan mesin,
+// dan vitest 5 menolak `new` pada mock yang implementasinya arrow function.
 vi.mock("../../../src/meta-agent/context-builder.js", () => ({
-  ContextBuilder: vi.fn().mockImplementation(() => ({ buildContext: buildContextMock })),
+  ContextBuilder: vi.fn().mockImplementation(function () {
+    return { buildContext: buildContextMock };
+  }),
 }));
 vi.mock("../../../src/meta-agent/agy-connector.js", () => ({
   agyConnector: { chat: chatMock },
@@ -42,14 +46,16 @@ vi.mock("../../../src/meta-agent/agy-connector.js", () => ({
 // ConfirmationFlow di-mock seluruhnya: aturan yang mengamankan ada di sana dan diuji di
 // confirmation-flow-roles.test.ts. Di sini yang diuji adalah pintu masuk mesin.
 vi.mock("../../../src/meta-agent/confirmation-flow.js", () => ({
-  ConfirmationFlow: vi.fn().mockImplementation(() => ({
-    createDraft: createDraftMock,
-    getActiveDraft: getActiveDraftMock,
-    executeConfirmedDraft: executeConfirmedDraftMock,
-    classifyUserDecision: classifyDecisionMock,
-    cancelActiveDraft: vi.fn().mockResolvedValue("dibatalkan"),
-    formatDraftPreview: vi.fn().mockReturnValue("(pratinjau draf)"),
-  })),
+  ConfirmationFlow: vi.fn().mockImplementation(function () {
+    return {
+      createDraft: createDraftMock,
+      getActiveDraft: getActiveDraftMock,
+      executeConfirmedDraft: executeConfirmedDraftMock,
+      classifyUserDecision: classifyDecisionMock,
+      cancelActiveDraft: vi.fn().mockResolvedValue("dibatalkan"),
+      formatDraftPreview: vi.fn().mockReturnValue("(pratinjau draf)"),
+    };
+  }),
 }));
 
 import { AgentEngine } from "../../../src/meta-agent/agent-engine.js";
